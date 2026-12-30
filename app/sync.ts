@@ -26,6 +26,13 @@ export function useCloud(owner: string) {
     if ((versions.current.get(k) || 0) > stamp) return
     versions.current.set(k, stamp)
     const obj = cache.current as Record<string, unknown>
+    if (data === null && k.startsWith('book:')) {
+      try {
+        const prefix = 'lumi-parallel-v1:' + k.slice(5) + ':'
+        for (const entry of Object.keys(localStorage))
+          if (entry.startsWith(prefix)) localStorage.removeItem(entry)
+      } catch {}
+    }
     if (data === null) delete obj[k]
     else obj[k] = data
   }, [])

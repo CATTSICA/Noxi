@@ -4,6 +4,7 @@ import '@fontsource-variable/lora'
 import './globals.css'
 import './library.css'
 import './dark.css'
+import './study.css'
 export const metadata: Metadata = {
   title: 'Lumi · Romanian Reader',
   description: 'Read in Romanian, learn new words and review them in your own library.',

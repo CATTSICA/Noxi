@@ -20,6 +20,7 @@ export type Store = {
   [x: `folder:${string}`]: string | undefined
   [x: `shelf:${string}`]: Shelf | undefined
   'prefs:libraryOrder'?: string
+  'prefs:practiceMode'?: import('./practice').Mode
   'prefs:theme'?: 'light' | 'dark'
   [x: `xp:${string}`]: Ledger | undefined
   [x: `word:${string}`]: Vocab | undefined

@@ -46,6 +46,8 @@ import {
   type Position,
 } from './model'
 import Reader from './reader'
+import { ExportWords } from './vocab-export'
+import { PracticeCard, ModePicker } from './practice'
 import { useStudyClock, type Track } from './study-clock'
 import { Experience, ActivityGrid } from './activity'
 import {
@@ -557,8 +559,9 @@ export default function ReaderApp({ owner }: { owner: string }) {
           </button>
           <h3>Translations</h3>
           <p>
-            Lumi checks your saved meanings and a built-in glossary first. Other selections go to
-            MyMemory for translation, subject to its daily limit. You can edit any meaning.
+            Lumi checks your saved meanings and a built-in glossary first. Other selections, requested
+            hints and untranslated passages in bilingual mode go to MyMemory, subject to its daily limit.
+            The latest 60 translated pages can be kept in this browser.
           </p>
           <h3>Reading shortcuts</h3>
           <p>
@@ -655,7 +658,10 @@ function Vocabulary(p: Shared) {
   }
   return (
     <div className="page">
-      <Heading title="Vocabulary" sub="Your saved words, phrases and sentences across all texts." />
+      <div className="row spread vocabTitle">
+        <Heading title="Vocabulary" sub="Your saved words, phrases and sentences across all texts." />
+        <ExportWords words={words} books={p.books} />
+      </div>
       <div className="chips">
         {[0, ...nums].map((n) => (
           <button
@@ -800,6 +806,9 @@ function Review(p: Shared) {
     [lookup, answer] = useState(''),
     [earned, earn] = useState(0),
     [now, tick] = useState(Date.now)
+  const mode = p.cloud.db['prefs:practiceMode'] || 'Translation'
+  const [busy, wait] = useState(false)
+  const [pool, setPool] = useState<string[]>([])
   const [dueOnly, limit] = useState(true)
   useStudyClock(p.track, !!session?.length, true)
   useEffect(() => {
@@ -818,6 +827,7 @@ function Review(p: Shared) {
   const upcoming = available.filter((w) => w.due > now)
   const current = session?.length ? p.cloud.db[`word:${session[0]}`] : null
   const begin = (deck: Vocab[], scheduled = true) => {
+    setPool(p.words.map((w) => w.en).filter(Boolean))
     limit(scheduled)
     earn(0)
     tick(Date.now())
@@ -850,16 +860,27 @@ function Review(p: Shared) {
   }, [session, current, dueOnly])
   useEffect(() => {
     let on = true
-    if (current && reveal && !current.en)
+    wait(false)
+    if (
+      current &&
+      !current.en &&
+      !lookup &&
+      (reveal || mode === 'Multiple choice' || mode === 'Fill the gap')
+    ) {
+      wait(true)
       translate(current.text)
         .then((en) => {
           if (on) answer(en)
         })
         .catch(() => {})
+        .finally(() => {
+          if (on) wait(false)
+        })
+    }
     return () => {
       on = false
     }
-  }, [current, reveal])
+  }, [current, reveal, mode, lookup])
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
@@ -880,6 +901,18 @@ function Review(p: Shared) {
   return (
     <div className="page narrow">
       <Heading title="Flashcards" sub="Spaced repetition brings each card back when it’s due." />
+      {(session === null || current) && (
+        <ModePicker
+          mode={mode}
+          home={session === null}
+          change={(m) => {
+            if (mode === m) return
+            window.speechSynthesis?.cancel()
+            p.cloud.write('prefs:practiceMode', m)
+            flip(false)
+          }}
+        />
+      )}
       {session === null ? (
         <>
           <div className="chips">
@@ -979,47 +1012,42 @@ function Review(p: Shared) {
           <div className="progress">
             <i style={{ width: (100 * done) / (session.length + done) + '%' }} />
           </div>
-          <div className="panel deck">
-            <Flag />
-            <h2 lang="ro">{current.text}</h2>
-            <button className="icon" aria-label="Listen in Romanian" onClick={() => speak(current.text)}>
-              <Volume2 />
-            </button>
-            {current.context !== current.text && <p lang="ro">{current.context}</p>}
-            {!reveal ? (
-              <button className="primary" onClick={() => flip(true)}>
-                Show answer
+          <PracticeCard
+            key={session[0] + ':' + mode}
+            mode={mode}
+            card={current}
+            pool={pool}
+            busy={busy}
+            meaning={current.en || lookup}
+            reveal={reveal}
+            show={() => flip(true)}
+          >
+            <h3>{current.en || lookup || (busy ? 'Looking up the meaning…' : 'No saved meaning')}</h3>
+            {!current.en && !lookup && !busy && (
+              <button
+                className="link"
+                onClick={() => {
+                  const val = prompt('English meaning')
+                  if (val) answer(val)
+                }}
+              >
+                Add your translation
               </button>
-            ) : (
-              <>
-                <h3>{current.en || lookup || 'No saved meaning'}</h3>
-                {!current.en && !lookup && (
-                  <button
-                    className="link"
-                    onClick={() => {
-                      const val = prompt('English meaning')
-                      if (val) answer(val)
-                    }}
-                  >
-                    Add your translation
-                  </button>
-                )}
-                <p>How well did you know it?</p>
-                <div className="reviewGrading">
-                  <small>Next review</small>
-                  <LevelButtons
-                    dueCard={current}
-                    change={grade}
-                    betterThan={
-                      current.due <= now
-                        ? 5
-                        : (p.cloud.db[`xp:${normalize(current.text)}`]?.best ?? current.level)
-                    }
-                  />
-                </div>
-              </>
             )}
-          </div>
+            <p>How well did you know it?</p>
+            <div className="reviewGrading">
+              <small>Next review</small>
+              <LevelButtons
+                dueCard={current}
+                change={grade}
+                betterThan={
+                  current.due <= now
+                    ? 5
+                    : (p.cloud.db[`xp:${normalize(current.text)}`]?.best ?? current.level)
+                }
+              />
+            </div>
+          </PracticeCard>
         </>
       ) : (
         <Empty

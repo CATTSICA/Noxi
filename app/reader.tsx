@@ -26,6 +26,7 @@ import {
   Type,
   BookOpen,
 } from 'lucide-react'
+import { Parallel, BilingualToggle } from './parallel'
 import { normalize } from './story'
 import { useStudyClock } from './study-clock'
 import { xpLabel, wordLevel } from './progress'
@@ -103,6 +104,7 @@ export default function Reader(p: Props) {
     [colors, toggle] = useState(true)
   const [hidden, hide] = useState(false),
     [shown, reveal] = useState(false)
+  const [bilingual, dual] = useState(false)
   const [playing, play] = useState(false)
   const [mode, edit] = useState(false),
     [input, meaning] = useState('')
@@ -485,6 +487,16 @@ export default function Reader(p: Props) {
       </span>
     )
   }
+  function renderLine(line: (typeof lines)[number]) {
+    const parts: React.ReactNode[] = []
+    let cursor = line.start
+    for (const t of line.words) {
+      parts.push(current.slice(cursor, t.start), renderWord(t))
+      cursor = t.end
+    }
+    parts.push(current.slice(cursor, line.end))
+    return parts
+  }
   const remote = db[`pos:${id}`]
   return (
     <>
@@ -646,26 +658,33 @@ export default function Reader(p: Props) {
                 <span>{playing ? 'Stop' : 'Listen'}</span>
               </button>
             </div>
-            <div className="meta row">
-              <Flag />
-              Romanian <i /> {total.toLocaleString('en-GB')} words <i /> <Clock3 />
-              {Math.max(1, Math.ceil(total / 150))} min read
+            <div className="row spread readerMeta">
+              <div className="meta row">
+                <Flag />
+                Romanian <i /> {total.toLocaleString('en-GB')} words <i /> <Clock3 />
+                {Math.max(1, Math.ceil(total / 150))} min read
+              </div>
+              <BilingualToggle on={bilingual} toggle={() => dual(!bilingual)} starter={starter} />
             </div>
             <div
               className={'prose ' + (serif ? 'serif' : '')}
               lang="ro"
               style={{ fontSize: size / 16 + 'rem' }}
             >
-              {lines.map((line) => {
-                const parts: React.ReactNode[] = []
-                let last = line.start
-                for (const t of line.words) {
-                  parts.push(current.slice(last, t.start), renderWord(t))
-                  last = t.end
-                }
-                parts.push(current.slice(last, line.end))
-                return <p key={line.start}>{parts}</p>
-              })}
+              {bilingual ? (
+                <Parallel
+                  key={page}
+                  lines={lines}
+                  text={current}
+                  render={renderLine}
+                  db={db}
+                  id={id}
+                  page={page}
+                  hidden={!canSee}
+                />
+              ) : (
+                lines.map((line) => <p key={line.start}>{renderLine(line)}</p>)
+              )}
             </div>
             {pages.length > 1 && (
               <div className="pagination row spread">

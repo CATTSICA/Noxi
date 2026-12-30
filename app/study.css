@@ -1,0 +1,303 @@
+.readerMeta {
+  margin-top: 14px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.readerMeta .meta {
+  flex-wrap: wrap;
+  margin: 0;
+}
+.bilingualSwitch {
+  font-size: 0.87rem;
+  font-weight: 600;
+  min-height: 36px;
+  border-radius: 20px;
+}
+.bilingualSwitch[aria-pressed='true'] {
+  color: var(--deep);
+  background: var(--wash);
+  border-color: var(--folder-line);
+}
+.parallelBar,
+.parallelNotice,
+.translating {
+  font: 500 0.9rem/1.5 var(--sans);
+  color: var(--muted);
+}
+.parallelBar {
+  margin: 0 0 15px;
+  gap: 8px;
+}
+.parallelBar strong {
+  color: var(--deep);
+  font-weight: 650;
+}
+.parallelBar .tabs button {
+  padding-inline: 12px;
+  min-height: 32px;
+}
+.parallelBar .tabs button svg:not([size]) {
+  width: 17px;
+}
+.parallelNotice {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--deep);
+  margin-bottom: 15px;
+}
+.parallelNotice button {
+  vertical-align: middle;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.9em;
+  position: relative;
+}
+.pair + .pair {
+  border-top: 1px solid var(--line);
+  margin-top: 0.95em;
+  padding-top: 0.95em;
+}
+.prose .pair p {
+  margin: 0;
+  min-width: 0;
+}
+.prose .pair .parallelEnglish {
+  color: var(--badge-ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.parallel:not(.stacked) .pair:before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  border-left: 1px solid var(--line);
+}
+.parallel.stacked .pair {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+}
+.parallel.stacked .parallelEnglish {
+  border-left: 3px solid var(--folder-line);
+  padding-left: 0.75em;
+  font-size: 0.92em;
+  line-height: 1.68;
+}
+.translating {
+  margin-top: 0.52em;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.translating svg {
+  width: 17px;
+}
+.vocabTitle {
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+}
+.vocabTitle .heading {
+  margin: 0;
+}
+.exportOption {
+  width: 100%;
+  text-align: left;
+  padding: 17px;
+  border-radius: 14px;
+  gap: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--deep);
+}
+.exportOption:hover {
+  background: var(--wash);
+  border-color: var(--folder-line);
+}
+.exportOption span {
+  flex: 1;
+}
+.exportOption small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+  line-height: 1.5;
+}
+.exportOption svg:first-child {
+  width: 25px;
+  height: 25px;
+}
+.practiceModes {
+  margin: 0 0 24px;
+}
+.practiceModes h3 {
+  margin-bottom: 10px;
+}
+.practiceModes p {
+  font-size: 0.91rem;
+  margin-top: 10px;
+}
+.modeList {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.modeButton {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.9rem;
+  min-height: 52px;
+  padding: 8px 4px;
+  gap: 7px;
+  border-radius: 12px;
+  color: var(--badge-ink);
+}
+.modeButton:hover,
+.modeButton[aria-pressed='true'] {
+  color: var(--deep);
+  background: var(--wash);
+  border-color: var(--folder-line);
+}
+.modeButton[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+.modeButton svg:not([size]) {
+  width: 18px;
+  height: 18px;
+}
+.practiceCard.deck {
+  padding: 34px 26px;
+}
+.practiceCard h2.gapPrompt {
+  font-size: clamp(1.35rem, 3vw, 1.82rem);
+  line-height: 1.57;
+  max-width: 560px;
+}
+.answerForm {
+  width: min(100%, 460px);
+  margin-top: 5px;
+  gap: 12px;
+}
+.answerForm input {
+  font-size: 1.05rem;
+}
+.answerForm .primary {
+  min-height: 46px;
+}
+.choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: 10px;
+  margin-block: 5px;
+}
+.choice {
+  padding: 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  font-size: 0.97rem;
+  text-align: left;
+  background: var(--bg);
+  font-weight: 550;
+  min-height: 58px;
+}
+.choice b {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--muted);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.choice span {
+  flex: 1;
+}
+.choice:hover:not(:disabled) {
+  background: var(--wash);
+  border-color: var(--folder-line);
+}
+.choice:disabled {
+  opacity: 0.7;
+}
+.choice.correct,
+.choice.incorrect {
+  opacity: 1;
+}
+.choice.correct {
+  background: #d9f6e8;
+  border-color: #50a57a;
+  color: #175637;
+}
+.choice.incorrect {
+  background: #ffeaef;
+  border-color: #df7188;
+  color: #973853;
+}
+[data-theme='dark'] .choice.correct {
+  background: #1d4138;
+  color: #99efc6;
+}
+[data-theme='dark'] .choice.incorrect {
+  background: #472937;
+  color: #ffafbe;
+}
+.listenRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.listenRow .primary {
+  min-width: 145px;
+}
+.answerResult p {
+  margin-top: 4px;
+}
+@media (max-width: 680px) {
+  .modeList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .modeButton {
+    min-height: 45px;
+    font-size: 0.86rem;
+  }
+  .practiceCard.deck {
+    padding: 25px 16px;
+  }
+  .choiceGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .choice {
+    padding: 10px;
+    min-height: 49px;
+  }
+  .parallel:not(.stacked) .pair {
+    gap: 1.16em;
+  }
+  .parallel:not(.stacked) .pair p {
+    font-size: 0.8em;
+    line-height: 1.95;
+  }
+  .parallel.stacked .parallelEnglish {
+    font-size: 0.83em;
+  }
+  .readerMeta {
+    margin-top: 10px;
+  }
+  .readerMeta .bilingualSwitch {
+    min-height: 34px;
+    font-size: 0.83rem;
+  }
+  .practiceModes {
+    margin-bottom: 18px;
+  }
+  .vocabTitle {
+    margin-bottom: 18px;
+  }
+}
