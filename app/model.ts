@@ -192,16 +192,21 @@ function chunks(q: string) {
   return arr
 }
 const pending = new Map<string, Promise<string>>()
-async function ask(q: string) {
-  const saved = cached(q)
+const reverseMemo = new Map<string, string>()
+export function reverseTranslate(q: string) {
+  return ask(q, true)
+}
+async function ask(q: string, reverse = false) {
+  const saved = reverse ? reverseMemo.get(normalize(q)) : cached(q)
   if (saved) return saved
-  const key = normalize(q)
+  const key = (reverse ? 'en:' : 'ro:') + normalize(q)
   if (pending.has(key)) return pending.get(key)!
   const promise = (async () => {
     let answer = ''
     try {
       const r = await fetch(
-        'https://api.mymemory.translated.net/get?' + new URLSearchParams({ q, langpair: 'ro|en' }),
+        'https://api.mymemory.translated.net/get?' +
+          new URLSearchParams({ q, langpair: reverse ? 'en|ro' : 'ro|en' }),
         { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(7000) },
       )
       const data = (await r.json()) as {
@@ -215,14 +220,15 @@ async function ask(q: string) {
     } catch (e) {
       if ((e as Error).message === 'Daily limit reached') throw e
     }
-    if (!answer) answer = (await post<{ answer: string }>('translate', { q }, 12000)).answer
+    if (!answer) answer = (await post<{ answer: string }>('translate', { q, reverse }, 12000)).answer
     if (!answer || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(answer)) throw new Error('Unavailable')
     answer = answer
       .replace(/&quot;/g, '"')
       .replace(/&#0?39;|&apos;/g, "'")
       .replace(/&amp;/g, '&')
       .trim()
-    memo.set(key, answer)
+    const store = reverse ? reverseMemo : memo
+    store.set(normalize(q), answer)
     return answer
   })()
   pending.set(key, promise)

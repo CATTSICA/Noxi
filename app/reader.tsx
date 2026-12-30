@@ -429,7 +429,7 @@ export default function Reader(p: Props) {
     play(true)
     speech.speak(u)
   }
-  function renderWord(t: Word) {
+  function renderWord(t: Word, linked = false, context = false) {
     const level = wordLevel(db, t.key)
     const phrase = ranges.get(t.start)
     const selected =
@@ -451,6 +451,7 @@ export default function Reader(p: Props) {
           (colors ? level : 1) +
           (colors && level !== 1 && phrase && phrase > 1 ? ' phraseLine phrase' + phrase : '') +
           (selected ? (saved && !drag ? ' chosen rated' : ' chosen') : '') +
+          (linked ? (context ? ' linkedContext' : ' linkedRomanian') : '') +
           (marked ? ' marked' : '') +
           (spot === t.start ? ' spot' : '')
         }
@@ -487,11 +488,11 @@ export default function Reader(p: Props) {
       </span>
     )
   }
-  function renderLine(line: (typeof lines)[number]) {
+  function renderLine(line: (typeof lines)[number], starts?: number[], context?: boolean) {
     const parts: React.ReactNode[] = []
     let cursor = line.start
     for (const t of line.words) {
-      parts.push(current.slice(cursor, t.start), renderWord(t))
+      parts.push(current.slice(cursor, t.start), renderWord(t, starts?.includes(t.start), context))
       cursor = t.end
     }
     parts.push(current.slice(cursor, line.end))
@@ -677,6 +678,14 @@ export default function Reader(p: Props) {
                   lines={lines}
                   text={current}
                   render={renderLine}
+                  reset={() => {
+                    select(null)
+                    begin(null)
+                    edit(false)
+                    point(null)
+                    if (!notes) pop(false)
+                  }}
+                  study={(a, b) => choose(pick(a, b))}
                   db={db}
                   id={id}
                   page={page}

@@ -4,6 +4,7 @@ import { Languages, Columns2, Rows2, RotateCcw, LoaderCircle } from 'lucide-reac
 import { cached, translate, type Line, type Word, type Store } from './model'
 import { normalize } from './story'
 import { Dialog } from './lumi'
+import { useEnglishLookup } from './english-lookup'
 
 // Keep original offsets so that the reader’s word selections and bookmarks never change.
 function passages(lines: Line[], text: string) {
@@ -52,7 +53,8 @@ export function BilingualToggle({
         <Dialog title="Read in two languages" close={() => ask(false)}>
           <p>
             Romanian and English will appear together. Lumi uses saved meanings and its glossary first,
-            then sends untranslated passages on each page you open to MyMemory.
+            then sends untranslated passages on each page you open to MyMemory. English selections may
+            also go there to find a Romanian match.
           </p>
           <p>
             MyMemory has a daily limit. Lumi keeps translations in this browser so you can reread them.
@@ -80,6 +82,8 @@ export function Parallel({
   lines,
   text,
   render,
+  reset,
+  study,
   db,
   id,
   page,
@@ -87,7 +91,9 @@ export function Parallel({
 }: {
   lines: Line[]
   text: string
-  render: (line: Line) => ReactNode
+  render: (line: Line, starts?: number[], context?: boolean) => ReactNode
+  reset: () => void
+  study: (a: number, b: number) => void
   db: Store
   id: string
   page: number
@@ -108,6 +114,7 @@ export function Parallel({
     ({ ro }, i) =>
       db[`word:${normalize(ro)}`]?.en || cached(ro) || values[i] || (!/\p{L}/u.test(ro) ? ro : ''),
   )
+  const lookup = useEnglishLookup({ rows, text, english, db, hidden, reset, study })
   const missing = english.findIndex((e, i) => !e && rows[i].ro)
   const next = rows[missing]?.ro
   useEffect(() => {
@@ -168,6 +175,13 @@ export function Parallel({
           </button>
         </div>
       </div>
+      {!hidden && (
+        <div lang="en" className="lookupHelp">
+          Tap an English word to find it in Romanian. Drag across a phrase or tap the first word, choose{' '}
+          <b>Phrase</b> and tap the last.
+        </div>
+      )}
+      {lookup.toolbar}
       {hidden ? (
         <div className="parallelNotice" lang="en">
           English is hidden while you practise in Notepad.
@@ -183,23 +197,24 @@ export function Parallel({
       ) : null}
       {rows.map(({ line }, i) => (
         <div className="pair" key={line.start}>
-          <p>{render(line)}</p>
+          <p>{render(line, lookup.starts, lookup.context)}</p>
           <p className="parallelEnglish" lang="en">
-            {hidden
-              ? '•••'
-              : english[i] ||
-                (failure ? (
-                  <button className="link" onClick={() => fail('')}>
-                    Retry translation
-                  </button>
-                ) : missing === i ? (
-                  <span className="row translating">
-                    <LoaderCircle className="spin" />
-                    Translating…
-                  </span>
-                ) : (
-                  '…'
-                ))}
+            {hidden ? (
+              '•••'
+            ) : english[i] ? (
+              lookup.renderEnglish(i)
+            ) : failure ? (
+              <button className="link" onClick={() => fail('')}>
+                Retry translation
+              </button>
+            ) : missing === i ? (
+              <span className="row translating">
+                <LoaderCircle className="spin" />
+                Translating…
+              </span>
+            ) : (
+              '…'
+            )}
           </p>
         </div>
       ))}
