@@ -1,0 +1,959 @@
+'use client'
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import {
+  Bookmark,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Eye,
+  EyeOff,
+  Highlighter,
+  Languages,
+  LoaderCircle,
+  NotebookPen,
+  Pencil,
+  Play,
+  Square,
+  TextSelect,
+  TextQuote,
+  Volume2,
+  X,
+  Lightbulb,
+  Trash2,
+  Undo2,
+  ChevronDown,
+  Type,
+  BookOpen,
+} from 'lucide-react'
+import { normalize, demo } from './story'
+import {
+  type Selection,
+  type Word,
+  type Position,
+  type Vocab,
+  parsePage,
+  splitPages,
+  regex,
+  cached,
+  speak,
+  translate,
+  levels,
+} from './model'
+import { type Shared, Flag, LevelButtons, useHotkeys } from './lumi'
+type Props = Shared & { body: string; start?: Position }
+function jump(at: number) {
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>('[data-at="' + at + '"]')
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' })
+  })
+}
+function resolveRanges(words: Word[], entries: Vocab[]) {
+  const seen = new Map<number, number>()
+  const groups = new Map<string, { phrase: string[]; level: number }[]>()
+  for (const entry of entries) {
+    if (!entry.text.includes(' ')) continue
+    const phrase = Array.from(entry.text.matchAll(regex), (m) => normalize(m[0]))
+    if (phrase.length < 2) continue
+    if (!groups.has(phrase[0])) groups.set(phrase[0], [])
+    groups.get(phrase[0])!.push({ phrase, level: entry.level })
+  }
+  words.forEach((w, i) => {
+    for (const { phrase, level } of groups.get(w.key) || []) {
+      if (phrase.every((key, j) => words[i + j]?.key === key))
+        phrase.forEach((_, j) => seen.set(words[i + j].start, level))
+    }
+  })
+  return seen
+}
+export default function Reader(p: Props) {
+  const {
+    cloud: { db, write, cache },
+    book,
+    body,
+    words,
+    go,
+    toast,
+    track,
+  } = p
+  const id = book.id,
+    starter = id === 'cluj',
+    initial = useRef(p.start || db[`pos:${id}`])
+  const pages = useMemo(() => splitPages(body), [body])
+  const [page, setPage] = useState(Math.min(initial.current?.page || 0, pages.length - 1))
+  const current = pages[page] || ''
+  const { lines, words: tokens, pick } = useMemo(() => parsePage(current), [current])
+  const total = useMemo(() => {
+    let n = 0
+    for (const m of body.matchAll(regex)) if (m[0]) n++
+    return n
+  }, [body])
+  const [sel, select] = useState<Selection | null>(() =>
+    starter && !initial.current ? pick(tokens[3].start) : null,
+  )
+  const [range, begin] = useState<number | null>(null)
+  const [panel, pop] = useState(false),
+    [notes, note] = useState(false),
+    [display, menu] = useState(false),
+    [bookmarks, marks] = useState(false)
+  const [size, font] = useState(21),
+    [serif, face] = useState(true),
+    [colors, toggle] = useState(true)
+  const [hidden, hide] = useState(false),
+    [shown, reveal] = useState(false)
+  const [playing, play] = useState(false)
+  const [mode, edit] = useState(false),
+    [input, meaning] = useState('')
+  const [answer, setAnswer] = useState({ key: '', text: '', error: false })
+  const [retry, again] = useState(0)
+  const [drag, dragging] = useState<{ a: number; b: number } | null>(null)
+  const lastPosition = useRef(initial.current?.when || 0)
+  const [spot, point] = useState<number | null>(initial.current?.at ?? null)
+  const touch = useRef(false)
+  const dragRef = useRef<{ a: number; b: number } | null>(null)
+  const key = normalize(sel?.q || ''),
+    saved = db[`word:${key}`]
+  const label = saved?.en || cached(sel?.q || '') || (answer.key === key ? answer.text : '')
+  const failed = answer.key === key && answer.error && !label
+  const mark = db[`mark:${id}`],
+    off = !!db['example:off']
+  const canSee = !hidden || shown
+  const side = useRef<HTMLDivElement>(null)
+  const textArea = useRef<HTMLTextAreaElement>(null)
+  const tools = useRef<HTMLDivElement>(null)
+  const ranges = useMemo(() => resolveRanges(tokens, words), [tokens, words])
+  const first = tokens.find((x) => sel && x.start >= sel.start)
+  const last = tokens.findLast((x) => sel && x.end <= sel.end)
+  const whole = first && last ? pick(first.start, last.start, true) : null
+  const [position, setPosition] = useState(page + 1)
+  const [small, mobile] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 860px)')
+    const change = () => mobile(media.matches)
+    change()
+    media.addEventListener('change', change)
+    try {
+      const pref = JSON.parse(localStorage.getItem('lumi-display') || '{}')
+      if (pref.size) font(pref.size)
+      if (pref.serif === false) face(false)
+      if (pref.colors === false) toggle(false)
+    } catch {}
+    return () => media.removeEventListener('change', change)
+  }, [])
+  function preferences(s: number, f: boolean, c: boolean) {
+    font(s)
+    face(f)
+    toggle(c)
+    try {
+      localStorage.setItem('lumi-display', JSON.stringify({ size: s, serif: f, colors: c }))
+    } catch {}
+  }
+  const place = useCallback(
+    (at: number) => {
+      const atWord = tokens.find((w) => w.start === at) || tokens[0]
+      return {
+        at: atWord?.start || 0,
+        when: Date.now(),
+        label: current.slice(atWord?.start || 0, (atWord?.start || 0) + 65).trim(),
+        page,
+      }
+    },
+    [page, current, tokens],
+  )
+  const remember = useCallback(
+    (at: number) => {
+      const pos = place(at)
+      lastPosition.current = pos.when
+      write(`pos:${id}`, pos)
+      if (cache.current['current:id'] !== id) write('current:id', id)
+    },
+    [write, id, place, cache],
+  )
+  const visibleWord = useCallback(() => {
+    const elements = document.querySelectorAll<HTMLElement>('[data-at]')
+    for (const el of elements) {
+      const rect = el.getBoundingClientRect()
+      if (rect.bottom > Math.min(window.innerHeight * 0.24, 165)) return Number(el.dataset.at)
+    }
+    return tokens.at(-1)?.start || 0
+  }, [tokens])
+  useEffect(() => {
+    if (!initial.current) return
+    const { at } = initial.current
+    if (at > 0 || p.start) jump(at)
+    if (p.start) remember(at)
+    initial.current = undefined
+  }, [])
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    let user = false
+    const start = () => {
+      user = true
+    }
+    const keyScroll = (e: KeyboardEvent) => {
+      if (
+        ['Space', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.code) &&
+        !(e.target as HTMLElement)?.closest('textarea,input,button,select')
+      )
+        start()
+    }
+    window.addEventListener('keydown', keyScroll)
+    const move = () => {
+      if (!user) return
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        remember(visibleWord())
+        user = false
+      }, 450)
+    }
+    window.addEventListener('wheel', start)
+    window.addEventListener('touchmove', start)
+    window.addEventListener('scroll', move)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('keydown', keyScroll)
+      window.removeEventListener('wheel', start)
+      window.removeEventListener('touchmove', start)
+      window.removeEventListener('scroll', move)
+    }
+  }, [remember, visibleWord])
+  useEffect(() => {
+    let last = Date.now(),
+      tick = last,
+      secs = 0
+    function active() {
+      last = Date.now()
+    }
+    function flush() {
+      if (secs) {
+        track(secs, 0)
+        secs = 0
+      }
+    }
+    function change() {
+      if (document.hidden) flush()
+      else {
+        active()
+        tick = Date.now()
+      }
+    }
+    const timer = setInterval(() => {
+      const now = Date.now()
+      if (!document.hidden && now - last < 120000) secs += Math.min(5, Math.round((now - tick) / 1000))
+      tick = now
+      if (secs >= 30) flush()
+    }, 5000)
+    window.addEventListener('pointerdown', active)
+    window.addEventListener('keydown', active)
+    window.addEventListener('scroll', active)
+    document.addEventListener('visibilitychange', change)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('pointerdown', active)
+      window.removeEventListener('keydown', active)
+      window.removeEventListener('scroll', active)
+      document.removeEventListener('visibilitychange', change)
+      flush()
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    }
+  }, [track])
+  useEffect(() => {
+    const check = (e: PointerEvent) => {
+      if (!tools.current?.contains(e.target as Node)) {
+        marks(false)
+        menu(false)
+      }
+    }
+    document.addEventListener('pointerdown', check)
+    return () => document.removeEventListener('pointerdown', check)
+  }, [])
+  function choose(selection: Selection | null) {
+    if (!selection) return
+    if (selection.q.length > 3200) {
+      toast('Choose up to 3,200 characters at a time.')
+      return
+    }
+    select(selection)
+    begin(null)
+    edit(false)
+    pop(true)
+    reveal(false)
+    point(null)
+    const token = tokens.find((t) => t.start >= selection.start)
+    if (token) remember(token.start)
+    if (small && side.current) {
+      side.current.scrollTop = 0
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>('.word.chosen')
+        if (!el || !side.current) return
+        const rect = el.getBoundingClientRect(),
+          until = side.current.getBoundingClientRect().top
+        if (rect.bottom > until - 12 || rect.top < 84)
+          window.scrollBy(0, rect.top - Math.max(88, until * 0.52))
+      })
+    }
+  }
+  const act = useRef(choose)
+  act.current = choose
+  useEffect(() => {
+    function end() {
+      const v = dragRef.current
+      if (v) {
+        dragRef.current = null
+        dragging(null)
+        act.current(pick(v.a, v.b))
+      }
+    }
+    function cancel() {
+      dragRef.current = null
+      dragging(null)
+    }
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
+    }
+  }, [pick])
+  useEffect(() => {
+    if (!sel || !canSee || label || (!panel && small)) return
+    let active = true
+    setAnswer({ key, text: '', error: false })
+    translate(sel.q)
+      .then((en) => {
+        if (active) setAnswer({ key, text: en, error: false })
+      })
+      .catch(() => {
+        if (active) setAnswer({ key, text: '', error: true })
+      })
+    return () => {
+      active = false
+    }
+  }, [sel, key, canSee, panel, small, retry, label])
+  function clear() {
+    if (bookmarks || display) {
+      marks(false)
+      menu(false)
+      return
+    }
+    if (mode) {
+      edit(false)
+      return
+    }
+    if (range !== null) {
+      begin(null)
+      pop(true)
+      return
+    }
+    select(null)
+    pop(false)
+    point(null)
+  }
+  function saveLevel(n: number, en = label) {
+    if (!sel || !key) return
+    const k = `word:${key}` as const
+    const now = Date.now(),
+      prev = cache.current[k]
+    const value: Vocab = {
+      text: sel.q,
+      en: en.trim(),
+      level: n,
+      context: sel.context,
+      book: id,
+      created: prev?.created || now,
+      updated: now,
+      due: 0,
+      interval: 0,
+      reviews: prev?.reviews || 0,
+    }
+    write(k, value)
+    if (starter && db['example:off'] === undefined) write('example:off', true)
+    if (!value.en && canSee)
+      translate(sel.q)
+        .then((result) => {
+          const v = cache.current[k]
+          if (v && !v.en) write(k, { ...v, en: result })
+        })
+        .catch(() => toast('Level saved. Add an English meaning in Vocabulary.'))
+    if (small) {
+      pop(false)
+      select(null)
+      toast('Saved as ' + levels[n])
+    }
+  }
+  useHotkeys((n) => {
+    if (sel && canSee && !mode && range === null && (!small || panel)) saveLevel(n)
+  }, clear)
+  function jumpPage(to: number, where?: Position) {
+    if (to < 0 || to >= pages.length) return
+    if (playing) {
+      window.speechSynthesis?.cancel()
+      play(false)
+    }
+    setPage(to)
+    setPosition(to + 1)
+    select(null)
+    pop(false)
+    begin(null)
+    marks(false)
+    point(where?.at ?? null)
+    lastPosition.current = Date.now()
+    write(`pos:${id}`, {
+      at: where?.at || 0,
+      page: to,
+      label: where?.label || pages[to].slice(0, 65),
+      when: lastPosition.current,
+    })
+    write('current:id', id)
+    if (where) jump(where.at)
+    else window.scrollTo(0, 0)
+  }
+  function saveMark() {
+    const el = first
+      ? document.querySelector<HTMLElement>('[data-at="' + first.start + '"]')?.getBoundingClientRect()
+      : null
+    const at = first && el && el.top > 60 && el.bottom < window.innerHeight ? first.start : visibleWord()
+    write(`mark:${id}`, place(at))
+    marks(false)
+    toast('Bookmark saved')
+  }
+  function notepad() {
+    if (!notes || (small && !panel)) {
+      note(true)
+      hide(true)
+      reveal(false)
+      if (small) pop(true)
+      setTimeout(() => {
+        textArea.current?.focus({ preventScroll: true })
+        if (small) textArea.current?.scrollIntoView({ block: 'nearest' })
+      }, 50)
+    } else {
+      note(false)
+      hide(false)
+      if (!sel) pop(false)
+    }
+  }
+  function listen() {
+    if (!('speechSynthesis' in window)) {
+      toast('Audio isn’t available in this browser.')
+      return
+    }
+    if (playing) {
+      window.speechSynthesis.cancel()
+      play(false)
+      return
+    }
+    const speech = window.speechSynthesis
+    speech.cancel()
+    const u = new SpeechSynthesisUtterance(current)
+    u.lang = 'ro-RO'
+    u.rate = 0.88
+    u.onend = () => play(false)
+    u.onerror = () => play(false)
+    const ro = speech.getVoices().find((v) => v.lang.startsWith('ro'))
+    if (ro) u.voice = ro
+    play(true)
+    speech.speak(u)
+  }
+  function renderWord(t: Word) {
+    const level =
+      db[`word:${t.key}`]?.level ?? ranges.get(t.start) ?? (starter && !off ? demo[t.key] : 0)
+    const selected =
+      small && !panel && range === null
+        ? false
+        : drag
+          ? t.start >= Math.min(drag.a, drag.b) && t.start <= Math.max(drag.a, drag.b)
+          : sel && t.start >= sel.start && t.end <= sel.end
+    const marked = mark?.at === t.start && mark.page === page
+    return (
+      <span
+        key={t.start}
+        role="button"
+        tabIndex={0}
+        data-at={t.start}
+        className={
+          'word l' +
+          (colors ? level || 0 : 0) +
+          (selected ? (saved && !drag ? ' chosen rated' : ' chosen') : '') +
+          (marked ? ' marked' : '') +
+          (spot === t.start ? ' spot' : '')
+        }
+        onPointerDown={(e) => {
+          touch.current = e.pointerType !== 'mouse'
+          if (touch.current || e.button !== 0) return
+          e.preventDefault()
+          ;(document.activeElement as HTMLElement)?.blur()
+          dragRef.current = { a: range ?? t.start, b: t.start }
+          dragging(dragRef.current)
+        }}
+        onPointerEnter={() => {
+          if (dragRef.current) {
+            dragRef.current = { ...dragRef.current, b: t.start }
+            dragging(dragRef.current)
+          }
+        }}
+        onClick={(e) => {
+          if (
+            e.detail === 0 ||
+            ['touch', 'pen'].includes((e.nativeEvent as PointerEvent).pointerType) ||
+            touch.current
+          )
+            choose(pick(range ?? t.start, t.start))
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            choose(pick(range ?? t.start, t.start))
+          }
+        }}
+      >
+        {t.raw}
+      </span>
+    )
+  }
+  const remote = db[`pos:${id}`]
+  return (
+    <>
+      {remote && remote.when > lastPosition.current && (
+        <div className="alert remote">
+          Your place changed on another device.{' '}
+          <button className="link" onClick={() => jumpPage(remote.page, remote)}>
+            Go to page {remote.page + 1}
+          </button>
+        </div>
+      )}
+      <div className="toolbar row spread">
+        <button className="back" onClick={() => go('Library')}>
+          <ChevronLeft />
+          <span>Back to </span>library
+        </button>
+        <div className="row tools" ref={tools}>
+          <div className="relative">
+            <button
+              aria-label="Reading settings"
+              className={'tool type ' + (display ? 'picked' : '')}
+              onClick={() => {
+                menu(!display)
+                marks(false)
+              }}
+            >
+              Aa <ChevronDown size={15} />
+            </button>
+            {display && (
+              <div className="popover settings panel">
+                <h3>Reading settings</h3>
+                <div className="row spread">
+                  Text size{' '}
+                  <div className="row">
+                    <button
+                      className="outline"
+                      aria-label="Smaller text"
+                      disabled={size <= 16}
+                      onClick={() => preferences(size - 1, serif, colors)}
+                    >
+                      −
+                    </button>
+                    {size}
+                    <button
+                      className="outline"
+                      aria-label="Larger text"
+                      disabled={size >= 32}
+                      onClick={() => preferences(size + 1, serif, colors)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="tabs">
+                  <button
+                    className={serif ? 'active' : ''}
+                    onClick={() => preferences(size, true, colors)}
+                  >
+                    Serif
+                  </button>
+                  <button
+                    className={!serif ? 'active' : ''}
+                    onClick={() => preferences(size, false, colors)}
+                  >
+                    Sans serif
+                  </button>
+                </div>
+                <label className="row spread">
+                  Highlights
+                  <input
+                    type="checkbox"
+                    checked={colors}
+                    onChange={() => preferences(size, serif, !colors)}
+                  />
+                </label>
+                {starter && (
+                  <label className="row spread">
+                    Example colours
+                    <input type="checkbox" checked={!off} onChange={() => write('example:off', !off)} />
+                  </label>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="relative">
+            <button
+              aria-label={mark ? 'Bookmark options' : 'Save bookmark'}
+              className={'tool ' + (mark ? 'picked' : '')}
+              onClick={() => {
+                menu(false)
+                if (mark) marks(!bookmarks)
+                else saveMark()
+              }}
+            >
+              <Bookmark fill={mark ? 'currentColor' : 'none'} />
+              <span>{mark ? 'Bookmarked' : 'Bookmark'}</span>
+            </button>
+            {bookmarks && mark && (
+              <div className="popover markmenu panel">
+                <small>
+                  Page {mark.page + 1} · {mark.label}…
+                </small>
+                <button onClick={() => jumpPage(mark.page, mark)}>
+                  <Bookmark />
+                  Go to bookmark
+                </button>
+                <button onClick={saveMark}>
+                  <Check />
+                  Move bookmark here
+                </button>
+                <button
+                  onClick={() => {
+                    write(`mark:${id}`, null)
+                    marks(false)
+                  }}
+                >
+                  <Trash2 />
+                  Remove bookmark
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            aria-pressed={notes}
+            aria-label="Notepad"
+            className={'tool ' + (notes ? 'picked' : '')}
+            onClick={notepad}
+          >
+            <NotebookPen />
+            <span>Notepad</span>
+          </button>
+        </div>
+      </div>
+      <div className="readergrid">
+        <article className="paper panel">
+          {starter && (
+            <img className="cover" src="/cluj.webp" alt="The rooftops of Cluj in the morning sun" />
+          )}
+          <div className="textbody">
+            <div className="row spread titleline">
+              <h1 lang="ro">{book.title}</h1>
+              <button
+                className={'listen ' + (playing ? 'picked' : '')}
+                onClick={listen}
+                aria-label={playing ? 'Stop reading' : 'Listen to page'}
+              >
+                {playing ? <Square fill="currentColor" /> : <Play fill="currentColor" />}
+                <span>{playing ? 'Stop' : 'Listen'}</span>
+              </button>
+            </div>
+            <div className="meta row">
+              <Flag />
+              Romanian <i /> {total.toLocaleString('en-GB')} words <i /> <Clock3 />
+              {Math.max(1, Math.ceil(total / 150))} min read
+            </div>
+            <div
+              className={'prose ' + (serif ? 'serif' : '')}
+              lang="ro"
+              style={{ fontSize: size / 16 + 'rem' }}
+            >
+              {lines.map((line) => {
+                const parts: React.ReactNode[] = []
+                let last = line.start
+                for (const t of line.words) {
+                  parts.push(current.slice(last, t.start), renderWord(t))
+                  last = t.end
+                }
+                parts.push(current.slice(last, line.end))
+                return <p key={line.start}>{parts}</p>
+              })}
+            </div>
+            {pages.length > 1 && (
+              <div className="pagination row spread">
+                <button className="outline" disabled={!page} onClick={() => jumpPage(page - 1)}>
+                  Previous
+                </button>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    jumpPage(position - 1)
+                  }}
+                >
+                  <input
+                    aria-label="Page number"
+                    type="number"
+                    min={1}
+                    max={pages.length}
+                    value={position || ''}
+                    onChange={(e) => setPosition(+e.target.value)}
+                  />{' '}
+                  / {pages.length}{' '}
+                  <button type="submit" className="link">
+                    Go
+                  </button>
+                </form>
+                <button
+                  className="outline"
+                  disabled={page === pages.length - 1}
+                  onClick={() => jumpPage(page + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+            {starter && !off && (
+              <div className="example">
+                <Highlighter />
+                Example colours are on. Only your own ratings count towards progress.
+                <button className="link" onClick={() => write('example:off', true)}>
+                  Turn off
+                </button>
+              </div>
+            )}
+          </div>
+        </article>
+        {range !== null && (
+          <div className="rangebar">
+            Tap the last word of the phrase{' '}
+            <button className="icon" aria-label="Cancel" onClick={clear}>
+              <X />
+            </button>
+          </div>
+        )}
+        <aside
+          className={'side ' + (panel && range === null ? 'open' : '') + (notes ? ' withnotes' : '')}
+          ref={side}
+        >
+          {notes && (
+            <section className="panel scratch">
+              <div className="row spread">
+                <h2>
+                  <NotebookPen />
+                  Notepad
+                </h2>
+                <button className="icon" aria-label="Close notepad" onClick={notepad}>
+                  <X />
+                </button>
+              </div>
+              <textarea
+                ref={textArea}
+                rows={4}
+                maxLength={50000}
+                value={db[`note:${id}`] || ''}
+                placeholder="Try your English translation here…"
+                onChange={(e) => write(`note:${id}`, e.target.value)}
+              />
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={hidden}
+                  onChange={() => {
+                    hide(!hidden)
+                    reveal(false)
+                  }}
+                />
+                Hide answers until I check
+              </label>
+            </section>
+          )}
+          <section className="panel translation">
+            <div className="row spread transheader">
+              <h2>
+                <Languages />
+                Translation
+              </h2>
+              {sel && (
+                <button
+                  className="icon"
+                  aria-label="Close translation"
+                  onClick={() => {
+                    select(null)
+                    pop(false)
+                    edit(false)
+                    if (small) {
+                      note(false)
+                      hide(false)
+                    }
+                  }}
+                >
+                  <X />
+                </button>
+              )}
+            </div>
+            {sel ? (
+              <>
+                <div className="definition">
+                  <div className="row spread">
+                    <h3 lang="ro" className={sel.q.length > 32 ? 'long' : ''}>
+                      {sel.q}
+                    </h3>
+                    <button
+                      className="speaker"
+                      aria-label="Listen to selection"
+                      onClick={() => speak(sel.q)}
+                    >
+                      <Volume2 />
+                    </button>
+                  </div>
+                  {!canSee ? (
+                    <button className="outline reveal" onClick={() => reveal(true)}>
+                      <Eye />
+                      Check translation
+                    </button>
+                  ) : mode ? (
+                    <div className="edit">
+                      <textarea
+                        rows={2}
+                        maxLength={4000}
+                        autoFocus
+                        value={input}
+                        aria-label="English meaning"
+                        onChange={(e) => meaning(e.target.value)}
+                      />
+                      <div className="row end">
+                        <button className="link" onClick={() => edit(false)}>
+                          Cancel
+                        </button>
+                        <button
+                          className="primary"
+                          disabled={!input.trim()}
+                          onClick={() => {
+                            saveLevel(saved?.level || 4, input)
+                            edit(false)
+                          }}
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="answer row" aria-live="polite">
+                      {label ? (
+                        <span>{label}</span>
+                      ) : failed ? (
+                        <span>
+                          Translation unavailable.{' '}
+                          <button className="link" onClick={() => again(retry + 1)}>
+                            Retry
+                          </button>{' '}
+                          or{' '}
+                          <a
+                            className="link"
+                            href={
+                              'https://translate.google.com/?sl=ro&tl=en&text=' +
+                              encodeURIComponent(sel.q) +
+                              '&op=translate'
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            open Google Translate
+                          </a>
+                          .
+                        </span>
+                      ) : (
+                        <span>Translating…</span>
+                      )}
+                      <button
+                        className="icon"
+                        aria-label="Edit translation"
+                        onClick={() => {
+                          meaning(label)
+                          edit(true)
+                        }}
+                      >
+                        <Pencil />
+                      </button>
+                    </div>
+                  )}
+                  <div className="selectiontools row">
+                    <button
+                      className="link"
+                      title="Select a phrase"
+                      onClick={() => {
+                        if (first) {
+                          begin(first.start)
+                          pop(false)
+                        }
+                      }}
+                    >
+                      <TextSelect />
+                      Phrase
+                    </button>
+                    <span />
+                    <button
+                      className="link"
+                      onClick={() => {
+                        if (whole && whole.q === sel.q && first) choose(pick(first.start))
+                        else if (whole) choose(whole)
+                      }}
+                    >
+                      <TextQuote />
+                      {whole?.q === sel.q ? 'Single word' : 'Translate sentence'}
+                    </button>
+                  </div>
+                </div>
+                <div className="rate">
+                  <div className="row spread">
+                    <h4>Familiarity</h4>
+                    {saved ? (
+                      <span className="saved">
+                        <Check />
+                        Saved
+                      </span>
+                    ) : (
+                      <small>Press 1–4</small>
+                    )}
+                  </div>
+                  <LevelButtons active={saved?.level} change={saveLevel} disabled={mode || !canSee} />
+                </div>
+              </>
+            ) : (
+              <div className="waiting">
+                <BookOpen />
+                <strong>Select a word or phrase</strong>
+                <p>Tap a word to see its meaning and set your familiarity.</p>
+              </div>
+            )}
+          </section>
+          {!notes && (
+            <section className="hint">
+              <div>
+                <h3>
+                  <Lightbulb />
+                  Reading tip
+                </h3>
+                <p>
+                  {starter && !off && db['example:off'] === undefined ? (
+                    'Drag across words to translate a phrase. Example colours disappear after your first rating.'
+                  ) : (
+                    <>
+                      Drag across words to translate a phrase, or select a word and choose <b>Phrase</b>.
+                    </>
+                  )}
+                </p>
+              </div>
+              <img src="/pisica.webp" alt="" />
+            </section>
+          )}
+        </aside>
+      </div>
+    </>
+  )
+}

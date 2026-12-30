@@ -1,0 +1,232 @@
+import { normalize, gloss } from './story'
+export type Book = { id: string; title: string; kind: string; created: number }
+export type Vocab = {
+  text: string
+  en: string
+  level: number
+  created: number
+  updated: number
+  context: string
+  due: number
+  reviews: number
+  interval: number
+  book: string
+}
+export type Position = { page: number; at: number; label: string; when: number }
+export type Activity = { seconds: number; reviews: number }
+export type Store = {
+  [x: `word:${string}`]: Vocab | undefined
+  [x: `book:${string}`]: Book | undefined
+  [x: `note:${string}`]: string | undefined
+  [x: `pos:${string}`]: Position | undefined
+  [x: `mark:${string}`]: Position | undefined
+  [x: `activity:${string}`]: Activity | undefined
+  'current:id'?: string
+  'example:off'?: boolean
+}
+export const levels = ['Unrated', 'Known', 'Confident', 'Familiar', 'Learning']
+export const nums = [1, 2, 3, 4]
+export function day(d = new Date()) {
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+export function dayBefore(n: number) {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return d
+}
+export async function post<T = unknown>(url: string, body: unknown, timeout = 30000): Promise<T> {
+  const controller = new AbortController(),
+    timer = setTimeout(() => controller.abort(), timeout)
+  try {
+    const r = await fetch('/api/' + url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-lumi': '1' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+      keepalive: url === 'sync' && JSON.stringify(body).length < 12000,
+    })
+    const val = (await r
+      .json()
+      .catch(() => ({ error: 'Please refresh the page and check your connection.' }))) as T & {
+      error?: string
+    }
+    if (!r.ok || val.error) throw new Error(val.error || 'Please try again.')
+    return val
+  } finally {
+    clearTimeout(timer)
+  }
+}
+export const regex = /[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)*/gu
+export type Word = { raw: string; key: string; start: number; end: number; s: number }
+export type Line = { start: number; end: number; words: Word[] }
+export type Selection = { start: number; end: number; q: string; context: string }
+export function splitPages(body: string) {
+  const pages: string[] = []
+  let offset = 0
+  while (offset < body.length) {
+    let limit = offset + 2800
+    if (limit < body.length) {
+      const part = body.slice(offset, limit)
+      let stop = part.lastIndexOf('\n')
+      if (stop < 1400)
+        stop = Math.max(part.lastIndexOf('. '), part.lastIndexOf('! '), part.lastIndexOf('? '))
+      if (stop < 1400) stop = part.lastIndexOf(' ')
+      if (stop > 0) limit = offset + stop + 1
+    }
+    const p = body.slice(offset, limit).trim()
+    if (p) pages.push(p)
+    offset = limit
+  }
+  return pages
+}
+export function parsePage(p: string) {
+  const lines: Line[] = [],
+    words: Word[] = [],
+    spans: { start: number; end: number }[] = []
+  for (const m of p.matchAll(/[^\n]+/g)) {
+    const start = m.index!,
+      end = start + m[0].length
+    const line: Line = { start, end, words: [] }
+    for (const s of m[0].matchAll(/[^.!?…]+(?:[.!?…]+[”»"’]*)?/gu)) {
+      const from = start + s.index!
+      const index =
+        spans.push({ start: from + s[0].length - s[0].trimStart().length, end: from + s[0].length }) - 1
+      for (const w of s[0].matchAll(regex)) {
+        const o = {
+          raw: w[0],
+          key: normalize(w[0]),
+          start: from + w.index!,
+          end: from + w.index! + w[0].length,
+          s: index,
+        }
+        line.words.push(o)
+        words.push(o)
+      }
+    }
+    lines.push(line)
+  }
+  function pick(a: number, b = a, whole = false): Selection | null {
+    const first = words.find((x) => x.start === Math.min(a, b)),
+      last = words.find((x) => x.start === Math.max(a, b))
+    if (!first || !last) return null
+    const sent = spans[first.s],
+      endContext = spans[last.s].end
+    const start = whole ? sent.start : first.start,
+      end = whole ? endContext : last.end
+    return {
+      start,
+      end,
+      q: p.slice(start, end).trim(),
+      context: p.slice(sent.start, endContext).trim().slice(0, 3500),
+    }
+  }
+  return { lines, words, pick }
+}
+export function counts(body: string) {
+  const freq = new Map<string, number>()
+  let total = 0
+  for (const m of body.matchAll(regex)) {
+    const key = normalize(m[0])
+    freq.set(key, (freq.get(key) || 0) + 1)
+    total++
+  }
+  return { freq, total }
+}
+export function coverage(f: ReturnType<typeof counts>, known: Set<string>) {
+  let n = 0
+  for (const k of known) n += f.freq.get(k) || 0
+  return { n, total: f.total, percent: f.total ? Math.round((1000 * n) / f.total) / 10 : 0 }
+}
+export function schedule(v: Vocab, level: number, now = Date.now()): Vocab {
+  const interval =
+    level === 4
+      ? 10 / 1440
+      : level === 3
+        ? Math.max(1, Math.round(v.interval * 1.6))
+        : level === 2
+          ? Math.max(3, Math.round(v.interval * 2.5))
+          : 30
+  return { ...v, level, reviews: v.reviews + 1, interval, updated: now, due: now + interval * 86400000 }
+}
+export function speak(s: string, en = false) {
+  if (!('speechSynthesis' in window)) return
+  window.speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance(s)
+  u.lang = en ? 'en-GB' : 'ro-RO'
+  u.rate = 0.88
+  const voice = window.speechSynthesis
+    .getVoices()
+    .find((v) => v.lang.toLowerCase().startsWith(en ? 'en' : 'ro'))
+  if (voice) u.voice = voice
+  window.speechSynthesis.speak(u)
+}
+const memo = new Map<string, string>()
+export function cached(q: string) {
+  return gloss(q) || memo.get(normalize(q)) || ''
+}
+function chunks(q: string) {
+  const arr: string[] = []
+  let piece = ''
+  for (const w of q.split(/\s+/)) {
+    if (new TextEncoder().encode(piece + ' ' + w).length > 495) {
+      if (piece) arr.push(piece)
+      piece = ''
+    }
+    piece += (piece ? ' ' : '') + w
+  }
+  if (piece) arr.push(piece)
+  return arr
+}
+const pending = new Map<string, Promise<string>>()
+async function ask(q: string) {
+  const saved = cached(q)
+  if (saved) return saved
+  const key = normalize(q)
+  if (pending.has(key)) return pending.get(key)!
+  const promise = (async () => {
+    let answer = ''
+    try {
+      const r = await fetch(
+        'https://api.mymemory.translated.net/get?' + new URLSearchParams({ q, langpair: 'ro|en' }),
+        { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(7000) },
+      )
+      const data = (await r.json()) as {
+        quotaFinished?: boolean
+        responseStatus: number
+        responseData?: { translatedText: string }
+      }
+      if (data.quotaFinished || Number(data.responseStatus) === 429)
+        throw new Error('Daily limit reached')
+      if (Number(data.responseStatus) === 200) answer = data.responseData?.translatedText || ''
+    } catch (e) {
+      if ((e as Error).message === 'Daily limit reached') throw e
+    }
+    if (!answer) answer = (await post<{ answer: string }>('translate', { q }, 12000)).answer
+    if (!answer || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(answer)) throw new Error('Unavailable')
+    answer = answer
+      .replace(/&quot;/g, '"')
+      .replace(/&#0?39;|&apos;/g, "'")
+      .replace(/&amp;/g, '&')
+      .trim()
+    memo.set(key, answer)
+    return answer
+  })()
+  pending.set(key, promise)
+  try {
+    return await promise
+  } finally {
+    pending.delete(key)
+  }
+}
+export async function translate(q: string) {
+  if (cached(q)) return cached(q)
+  const result: string[] = []
+  for (const p of chunks(q)) result.push(await ask(p))
+  const text = result.join(' ')
+  memo.set(normalize(q), text)
+  return text
+}

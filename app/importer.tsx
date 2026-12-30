@@ -1,0 +1,313 @@
+'use client'
+import { fromBrowser, isPublic } from './article'
+import { useState, useRef } from 'react'
+import { FileUp, Link2, TextCursorInput, LoaderCircle } from 'lucide-react'
+import { Dialog } from './lumi'
+import { post, type Book } from './model'
+async function pdf(file: File, tick: (s: string) => void) {
+  const lib = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  lib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
+  const doc = await lib.getDocument({
+    data: await file.arrayBuffer(),
+    isEvalSupported: false,
+    useSystemFonts: true,
+  }).promise
+  const pages: string[] = []
+  try {
+    for (let i = 1; i <= doc.numPages; i++) {
+      tick('Reading page ' + i + ' of ' + doc.numPages)
+      const pg = await doc.getPage(i),
+        data = await pg.getTextContent()
+      let text = '',
+        prevY = 0,
+        lastHeight = 12
+      for (const it of data.items) {
+        if (!('str' in it)) continue
+        const y = it.transform[5]
+        if (prevY && Math.abs(prevY - y) > lastHeight * 1.7 && text.trim()) text += '\n\n'
+        else if (
+          text &&
+          !/\s$/.test(text) &&
+          it.str &&
+          !/^\s|^[,.?!;:]/.test(it.str) &&
+          Math.abs(prevY - y) > lastHeight * 0.5
+        )
+          text += ' '
+        text += it.str
+        if (it.hasEOL) text += ' '
+        if (it.height > 0) lastHeight = it.height
+        prevY = y
+      }
+      pages.push(
+        text
+          .replace(/(\p{L})-\s+(\p{Ll})/gu, '$1$2')
+          .replace(/[^\S\n]+/g, ' ')
+          .trim(),
+      )
+      pg.cleanup()
+    }
+  } finally {
+    await doc.destroy()
+  }
+  if (!pages.join('').trim())
+    throw Error('This PDF has no selectable text. Use a PDF with a text layer, or paste its text.')
+  return pages.join('\n\n')
+}
+async function epub(file: File) {
+  const { unzipSync, strFromU8 } = await import('fflate')
+  let size = 0
+  const files = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+    filter: (f) => {
+      if (!/\.(?:xml|opf|x?html?|xht)$/i.test(f.name)) return false
+      size += f.originalSize
+      if (size > 24000000) throw Error('This EPUB is too large. Import one chapter as text.')
+      return true
+    },
+  })
+  const xml = (s: string) => new DOMParser().parseFromString(strFromU8(files[s]), 'application/xml')
+  const path = xml('META-INF/container.xml').querySelector('rootfile')!.getAttribute('full-path')!
+  const manifest = xml(path),
+    parts = Array.from(manifest.querySelectorAll('item'))
+  const order = Array.from(manifest.querySelectorAll('itemref')).map((r) =>
+    parts.find((p) => p.id === r.getAttribute('idref'))?.getAttribute('href'),
+  )
+  const list: string[] = []
+  for (const href of order) {
+    if (!href) continue
+    const key = decodeURIComponent(new URL(href, 'https://book.invalid/' + path).pathname.slice(1))
+    if (!files[key]) continue
+    const doc = xml(key)
+    const block = Array.from(doc.querySelectorAll('p,h1,h2,h3,li,blockquote'))
+      .filter((el) => !el.querySelector('p'))
+      .map((el) => el.textContent?.trim())
+      .filter(Boolean)
+    list.push(block.join('\n\n') || doc.querySelector('body')?.textContent?.trim() || '')
+  }
+  if (!list.join('').trim())
+    throw Error('Couldn’t read this EPUB. Use a DRM-free book or paste the text.')
+  return list.join('\n\n')
+}
+export default function Importer({
+  close,
+  done,
+}: {
+  close: () => void
+  done: (b: Book, s: string) => void
+}) {
+  const [tab, set] = useState('File'),
+    [kind, type] = useState('Text'),
+    [url, link] = useState(''),
+    [body, text] = useState(''),
+    [title, name] = useState(''),
+    [err, error] = useState(''),
+    [busy, wait] = useState('')
+  const source = useRef<HTMLInputElement>(null)
+  async function read(file: File) {
+    if (file.size > 50000000) {
+      error('Please choose a file smaller than 50 MB.')
+      return
+    }
+    error('')
+    wait('Reading file…')
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase()
+      if (!ext || !['epub', 'pdf', 'txt'].includes(ext)) throw Error('Choose a PDF, EPUB or TXT file.')
+      const value =
+        ext === 'pdf' ? await pdf(file, wait) : ext === 'epub' ? await epub(file) : await file.text()
+      name(file.name.replace(/\.[^.]+$/, ''))
+      text(value)
+      type(ext === 'txt' ? 'Text' : ext.toUpperCase())
+    } catch (e) {
+      error('Couldn’t open this file. ' + (e as Error).message)
+    } finally {
+      wait('')
+      if (source.current) source.current.value = ''
+    }
+  }
+  async function fetchPage() {
+    wait('Getting article…')
+    error('')
+    try {
+      const address = new URL(/^https?:\/\//i.test(url.trim()) ? url.trim() : 'https://' + url.trim())
+      if (!isPublic(address)) throw Error('Use a public article URL starting with https://')
+      const r = await post<{ title: string; body: string }>('web', { url: address.href }).catch(
+        async (e) => {
+          try {
+            return await fromBrowser(address)
+          } catch {
+            throw e
+          }
+        },
+      )
+      name(r.title)
+      text(r.body)
+      type('Website')
+    } catch (e) {
+      error((e as Error).message)
+    } finally {
+      wait('')
+    }
+  }
+  async function save() {
+    const clean = body
+      .replace(/\r\n?/g, '\n')
+      .replace(/\n\s*\n/g, '\n\n')
+      .replace(/\u0000/g, '')
+      .trim()
+    if (!/[\p{L}]/u.test(clean)) return error('Add some readable text first.')
+    if (clean.length > 4000000)
+      return error(
+        'Choose up to 4 million characters per import. You can split longer books by chapter.',
+      )
+    wait('Saving to library…')
+    error('')
+    try {
+      const b = await post<Book>(
+        'books',
+        { body: clean, title: title.trim() || clean.slice(0, 56).split('\n')[0], kind },
+        60000,
+      )
+      done(b, clean)
+    } catch (e) {
+      error((e as Error).message)
+    } finally {
+      wait('')
+    }
+  }
+  return (
+    <Dialog
+      title="Import text"
+      close={() => {
+        if (!busy.startsWith('Saving')) close()
+      }}
+    >
+      <div className="tabs">
+        {(
+          [
+            ['File', FileUp],
+            ['Website', Link2],
+            ['Text', TextCursorInput],
+          ] as const
+        ).map(([v, Icon]) => (
+          <button
+            key={v}
+            disabled={!!busy}
+            className={v === tab ? 'active' : ''}
+            onClick={() => {
+              if (tab === v) return
+              set(v)
+              text('')
+              name('')
+              error('')
+              type('Text')
+            }}
+          >
+            <Icon />
+            {v}
+          </button>
+        ))}
+      </div>
+      {tab === 'File' && !body && (
+        <>
+          <input
+            hidden
+            ref={source}
+            type="file"
+            accept=".pdf,.txt,.epub"
+            onChange={(e) => e.target.files?.[0] && read(e.target.files[0])}
+          />
+          <button
+            disabled={!!busy}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault()
+              if (!busy && e.dataTransfer.files[0]) read(e.dataTransfer.files[0])
+            }}
+            className="drop"
+            onClick={() => source.current?.click()}
+          >
+            <FileUp size={34} />
+            Choose a file<small>Text-based PDF, EPUB or TXT · Up to 50 MB</small>
+          </button>
+        </>
+      )}
+      {tab === 'Website' && !body && (
+        <>
+          <label className="field">
+            Article link
+            <input
+              type="url"
+              placeholder="https://…"
+              value={url}
+              onChange={(e) => link(e.target.value)}
+              onKeyDown={(e) => {
+                if (!busy && url && e.key === 'Enter') fetchPage()
+              }}
+            />
+          </label>
+          <button className="primary" disabled={!url || !!busy} onClick={fetchPage}>
+            Get article
+          </button>
+          <small>
+            Use a public page. For sites that block imports, paste the article in the Text tab.
+          </small>
+        </>
+      )}
+      {(tab === 'Text' || body) && (
+        <>
+          <label className="field">
+            Title
+            <input
+              maxLength={200}
+              value={title}
+              placeholder="Give this text a title"
+              onChange={(e) => name(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Romanian text
+            <textarea
+              lang="ro"
+              rows={7}
+              placeholder="Paste or type Romanian here…"
+              value={body}
+              onChange={(e) => text(e.target.value)}
+            />
+          </label>
+          <div className="row spread">
+            {tab !== 'Text' && (
+              <button
+                className="link"
+                disabled={!!busy}
+                onClick={() => {
+                  text('')
+                  name('')
+                }}
+              >
+                Choose another
+              </button>
+            )}
+            <button className="primary" disabled={!body.trim() || !!busy} onClick={save}>
+              Save and read
+            </button>
+          </div>
+        </>
+      )}
+      {err && (
+        <p className="error" role="alert">
+          {err}
+        </p>
+      )}
+      {busy && (
+        <div className="row">
+          <LoaderCircle className="spin" />
+          {busy}
+        </div>
+      )}
+      <small>
+        Only the extracted text is saved. Selections without a saved or built-in meaning are sent to
+        MyMemory when you translate.
+      </small>
+    </Dialog>
+  )
+}

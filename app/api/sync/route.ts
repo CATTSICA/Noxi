@@ -1,0 +1,34 @@
+import { env } from 'cloudflare:workers'
+import { identity, fail, json, upsert } from '../common'
+export async function GET(req: Request) {
+  const owner = await identity(req)
+  if (!owner) return fail()
+  const cursor = Number(new URL(req.url).searchParams.get('after')) || 0
+  const { results } = await env
+    .DB!.prepare('SELECT k,data,rev,stamp FROM records WHERE owner=? AND rev>? ORDER BY rev LIMIT 150')
+    .bind(owner, cursor)
+    .all()
+  return json(results)
+}
+export async function POST(req: Request) {
+  const owner = await identity(req)
+  if (!owner) return fail()
+  const rows = (await req.json()) as { k: string; data: unknown; stamp: number }[]
+  if (
+    !Array.isArray(rows) ||
+    rows.length > 50 ||
+    !rows.length ||
+    rows.some(
+      (r) =>
+        typeof r.k !== 'string' ||
+        !/^(word|pos|note|mark|current|activity|example|prefs):/.test(r.k) ||
+        r.k.length > 5000 ||
+        typeof r.stamp !== 'number' ||
+        JSON.stringify(r.data)?.length > 100000 ||
+        r.data === undefined,
+    )
+  )
+    return fail('Invalid update', 400)
+  await env.DB!.batch(rows.map((r) => upsert(owner, r.k, r.data, r.stamp)))
+  return json({ ok: true })
+}
