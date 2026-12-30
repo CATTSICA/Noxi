@@ -1,3 +1,4 @@
+import type { Ledger } from './progress'
 import { normalize, gloss } from './story'
 export type Book = { id: string; title: string; kind: string; created: number }
 export type Vocab = {
@@ -13,8 +14,9 @@ export type Vocab = {
   book: string
 }
 export type Position = { page: number; at: number; label: string; when: number }
-export type Activity = { seconds: number; reviews: number }
+export type Activity = { seconds: number; reviews: number; reviewTime?: number }
 export type Store = {
+  [x: `xp:${string}`]: Ledger | undefined
   [x: `word:${string}`]: Vocab | undefined
   [x: `book:${string}`]: Book | undefined
   [x: `note:${string}`]: string | undefined
@@ -22,7 +24,6 @@ export type Store = {
   [x: `mark:${string}`]: Position | undefined
   [x: `activity:${string}`]: Activity | undefined
   'current:id'?: string
-  'example:off'?: boolean
 }
 export const levels = ['Unrated', 'Known', 'Confident', 'Familiar', 'Learning']
 export const nums = [1, 2, 3, 4]
@@ -142,15 +143,18 @@ export function coverage(f: ReturnType<typeof counts>, known: Set<string>) {
   return { n, total: f.total, percent: f.total ? Math.round((1000 * n) / f.total) / 10 : 0 }
 }
 export function schedule(v: Vocab, level: number, now = Date.now()): Vocab {
+  // A lapse resets the card to ten minutes. Shorten the gap if recall
+  // has slipped, otherwise expand it according to the answer.
+  const base = [0, 7, 3, 1, 10 / 1440][level]
+  const factor = [0, 2.8, 2.1, 1.5, 1][level]
   const interval =
-    level === 4
-      ? 10 / 1440
-      : level === 3
-        ? Math.max(1, Math.round(v.interval * 1.6))
-        : level === 2
-          ? Math.max(3, Math.round(v.interval * 2.5))
-          : 30
-  return { ...v, level, reviews: v.reviews + 1, interval, updated: now, due: now + interval * 86400000 }
+    level === 4 || level > v.level || v.interval < 1
+      ? base
+      : Math.min(365, Math.max(base, Math.ceil(v.interval * factor)))
+  const next = new Date(now)
+  if (level === 4) next.setTime(now + 600000)
+  else next.setDate(next.getDate() + interval)
+  return { ...v, level, reviews: v.reviews + 1, interval, updated: now, due: next.getTime() }
 }
 export function speak(s: string, en = false) {
   if (!('speechSynthesis' in window)) return

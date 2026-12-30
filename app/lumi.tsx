@@ -30,7 +30,8 @@ import {
   ListFilter,
   RotateCcw,
   Pencil,
-  ArrowUpDown,
+  Star,
+  CalendarClock,
 } from 'lucide-react'
 import { useCloud, type Cloud } from './sync'
 import { starter, story, normalize } from './story'
@@ -42,16 +43,30 @@ import {
   coverage,
   day,
   dayBefore,
-  schedule,
   speak,
   cached,
   translate,
   type Book as Doc,
   type Vocab,
   type Position,
-  type Activity,
 } from './model'
 import Reader from './reader'
+import { useStudyClock, type Track } from './study-clock'
+import { Experience, ActivityGrid } from './activity'
+import {
+  award,
+  legacyCredit,
+  manualRating,
+  gradeCard,
+  dueText,
+  intervalText,
+  points,
+  statsFor,
+  duration,
+  xpLabel,
+  levelProgress,
+} from './progress'
+
 import Importer from './importer'
 
 const nav = [
@@ -180,10 +195,14 @@ export function LevelButtons({
   active,
   change,
   disabled = false,
+  dueCard,
+  betterThan = 0,
 }: {
   active?: number
   change: (n: number) => void
   disabled?: boolean
+  dueCard?: Vocab
+  betterThan?: number
 }) {
   return (
     <div className="levels">
@@ -198,6 +217,8 @@ export function LevelButtons({
           <span className="leveldot" />
           {levels[n]}
           {active === n && <Check size={16} />}
+          {dueCard && <span className="interval">{intervalText(dueCard, n)}</span>}
+          {n < betterThan && <span className="points">+{points[n]} XP</span>}
           <kbd>{n}</kbd>
         </button>
       ))}
@@ -247,7 +268,9 @@ export type Shared = {
   add: () => void
   go: (x: Screen) => void
   open: (book: Doc, pos?: Position) => void
-  track: (s: number, r: number) => void
+  track: Track
+  progress: ReturnType<typeof statsFor>
+  rate: (item: Vocab, review?: boolean) => number
 }
 export default function ReaderApp({ owner }: { owner: string }) {
   const cloud = useCloud(owner),
@@ -309,16 +332,57 @@ export default function ReaderApp({ owner }: { owner: string }) {
     go('Reader')
   }
   const session = useRef('')
-  const track = useCallback(
-    (s: number, r: number) => {
+  const track = useCallback<Track>(
+    (seconds, reviews, reviewTime = 0, date = day()) => {
       if (!session.current) session.current = crypto.randomUUID()
-      const k = `activity:${day()}:${session.current}` as const
+      const k = `activity:${date}:${session.current}` as const
       const prior = cloud.cache.current[k]
-      write(k, { seconds: (prior?.seconds || 0) + s, reviews: (prior?.reviews || 0) + r })
+      write(k, {
+        seconds: (prior?.seconds || 0) + seconds,
+        reviews: (prior?.reviews || 0) + reviews,
+        reviewTime: (prior?.reviewTime || 0) + reviewTime,
+      })
     },
     [cloud.cache, write],
   )
-  const shared = { cloud, book, books, words, toast, go, add: () => showImport(true), open, track }
+  const progress = useMemo(() => statsFor(db), [db])
+  function rate(item: Vocab, review = false) {
+    const key = normalize(item.text)
+    const previous = cloud.cache.current[`word:${key}`]
+    const now = Date.now()
+    const value =
+      review && previous
+        ? gradeCard({ ...previous, en: item.en || previous.en }, item.level, now)
+        : manualRating(item, previous, now)
+    const prior = cloud.cache.current[`xp:${key}`] || (previous ? legacyCredit(previous) : undefined)
+    const due = review && previous && previous.due <= now ? previous.due : null
+    const { ledger, earned } = award(prior, value.level, due, now)
+    write(`word:${key}`, value)
+    if (earned || !cloud.cache.current[`xp:${key}`]) write(`xp:${key}`, ledger)
+    if (earned) {
+      const lvl = levelProgress(progress.total + earned)
+      toast(
+        '+' +
+          earned +
+          ' XP · ' +
+          (lvl.level > progress.level ? 'Level ' + lvl.level + ' reached!' : levels[value.level]),
+      )
+    }
+    return earned
+  }
+  const shared = {
+    cloud,
+    book,
+    books,
+    words,
+    toast,
+    go,
+    add: () => showImport(true),
+    open,
+    track,
+    progress,
+    rate,
+  }
   const latest = books.find((b) => b.id === db['current:id'])
   const syncing = status === 'Syncing' || status === 'Saving'
   return (
@@ -480,15 +544,19 @@ export default function ReaderApp({ owner }: { owner: string }) {
             <strong>Phrase</strong>, then tap the last word. Use keys 1–4 to save a level. Esc closes the
             selection.
           </p>
+          <p>
+            Blue marks unrated words across your library. Only words rated Known lose their highlight. A
+            phrase has its own rating, separate from the words inside it.
+          </p>
           <button
             className="link"
             onClick={() => {
-              write('example:off', !db['example:off'])
-              toast('Starter colours updated')
               showInfo(false)
+              go('Statistics')
             }}
           >
-            {db['example:off'] ? 'Show' : 'Hide'} example highlights in the starter story
+            <Star />
+            Level {progress.level} · {xpLabel(progress.total)}
           </button>
         </Dialog>
       )}
@@ -692,7 +760,7 @@ function Vocabulary(p: Shared) {
               : 0) || b.created - a.created,
     )
   function save(w: Vocab) {
-    write(`word:${normalize(w.text)}`, { ...w, updated: Date.now() })
+    p.rate(w)
     select(null)
   }
   return (
@@ -814,7 +882,10 @@ function Vocabulary(p: Shared) {
               className="link error"
               onClick={() => {
                 if (window.confirm('Remove this entry from vocabulary and flashcards?')) {
-                  write(`word:${normalize(edit.text)}`, null)
+                  const id = normalize(edit.text)
+                  const old = p.cloud.cache.current[`word:${id}`]
+                  if (old && !p.cloud.cache.current[`xp:${id}`]) write(`xp:${id}`, legacyCredit(old))
+                  write(`word:${id}`, null)
                   select(null)
                 }
               }}
@@ -832,17 +903,34 @@ function Vocabulary(p: Shared) {
   )
 }
 function Review(p: Shared) {
-  const [group, filter] = useState('Learning'),
+  const [group, filter] = useState('All levels'),
     [session, start] = useState<string[] | null>(null),
     [reveal, flip] = useState(false),
     [done, count] = useState(0),
-    [lookup, answer] = useState('')
+    [lookup, answer] = useState(''),
+    [earned, earn] = useState(0),
+    [now, tick] = useState(Date.now)
+  const [dueOnly, limit] = useState(true)
+  useStudyClock(p.track, !!session?.length, true)
+  useEffect(() => {
+    const update = () => tick(Date.now())
+    const timer = setInterval(update, 10000)
+    window.addEventListener('focus', update)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', update)
+    }
+  }, [])
   const available = p.words
-    .filter((w) => group === 'All saved' || (group === 'Still studying' ? w.level > 1 : w.level === 4))
-    .sort((a, b) => a.due - b.due)
-  const due = available.filter((w) => w.due <= Date.now())
+    .filter((w) => group === 'All levels' || (group === 'Still studying' ? w.level > 1 : w.level === 4))
+    .sort((a, b) => a.due - b.due || a.created - b.created)
+  const due = available.filter((w) => w.due <= now)
+  const upcoming = available.filter((w) => w.due > now)
   const current = session?.length ? p.cloud.db[`word:${session[0]}`] : null
-  const begin = (deck: Vocab[]) => {
+  const begin = (deck: Vocab[], scheduled = true) => {
+    limit(scheduled)
+    earn(0)
+    tick(Date.now())
     start(deck.map((w) => normalize(w.text)))
     count(0)
     flip(false)
@@ -856,17 +944,20 @@ function Review(p: Shared) {
   }
   function grade(n: number) {
     if (!current || !reveal) return
-    p.cloud.write(
-      `word:${normalize(current.text)}`,
-      schedule({ ...current, en: current.en || lookup }, n),
-    )
+    const received = p.rate({ ...current, en: current.en || lookup, level: n }, true)
+    earn((old) => old + received)
+    tick(Date.now())
     p.track(0, 1)
     next()
   }
   useHotkeys(grade, () => start(null))
   useEffect(() => {
-    if (session?.length && !current) start((old) => old?.slice(1) || [])
-  }, [session, current])
+    if (session?.length && (!current || (dueOnly && current.due > Date.now()))) {
+      start((old) => old?.slice(1) || [])
+      flip(false)
+      answer('')
+    }
+  }, [session, current, dueOnly])
   useEffect(() => {
     let on = true
     if (current && reveal && !current.en)
@@ -898,11 +989,11 @@ function Review(p: Shared) {
   }, [current, reveal])
   return (
     <div className="page narrow">
-      <Heading title="Flashcards" sub="Recall the English meaning, then rate how well you knew it." />
+      <Heading title="Flashcards" sub="Spaced repetition brings each card back when it’s due." />
       {session === null ? (
         <>
           <div className="chips">
-            {['Learning', 'Still studying', 'All saved'].map((s) => (
+            {['All levels', 'Still studying', 'Learning'].map((s) => (
               <button
                 key={s}
                 onClick={() => filter(s)}
@@ -913,29 +1004,64 @@ function Review(p: Shared) {
             ))}
           </div>
           {available.length ? (
-            <div className="panel deck">
-              <Layers3 size={48} />
-              <h2>{due.length ? due.length + ' due for review' : 'All caught up'}</h2>
-              <p>
-                {available.length} {available.length === 1 ? 'card' : 'cards'} in {group.toLowerCase()}.{' '}
-                {group === 'Still studying'
-                  ? 'Includes levels 2–4.'
-                  : group === 'Learning'
-                    ? 'Includes level 4.'
-                    : 'Includes levels 1–4.'}
-              </p>
-              {!!due.length && (
-                <button className="primary" onClick={() => begin(due)}>
-                  Start review
-                </button>
+            <div className="panel reviewHome">
+              <div className="reviewHead">
+                <div className="deckSymbol">
+                  <Layers3 />
+                </div>
+                <div>
+                  <h2>{due.length ? due.length + ' due for review' : 'All caught up'}</h2>
+                  <p>
+                    {available.length} {available.length === 1 ? 'card' : 'cards'} ·{' '}
+                    {group === 'All levels'
+                      ? 'Levels 1–4'
+                      : group === 'Learning'
+                        ? 'Level 4'
+                        : 'Levels 2–4'}
+                  </p>
+                </div>
+                {!!due.length && (
+                  <button className="primary" onClick={() => begin(due)}>
+                    Start review
+                  </button>
+                )}
+              </div>
+              {!!upcoming.length && (
+                <div className="dueList">
+                  <h3>
+                    <CalendarClock />
+                    Upcoming reviews
+                  </h3>
+                  {upcoming.slice(0, 4).map((w) => (
+                    <div key={normalize(w.text)} className={'row l' + w.level}>
+                      <i className="leveldot" />
+                      <span lang="ro">{w.text}</span>
+                      <time title={new Date(w.due).toLocaleString('en-GB')}>{dueText(w.due, now)}</time>
+                    </div>
+                  ))}
+                  {upcoming.length > 4 && <small>+ {upcoming.length - 4} more scheduled</small>}
+                </div>
               )}
-              <button className="outline" onClick={() => begin(available)}>
-                Practise all {available.length}
-              </button>
-              <small>
-                Learning repeats in 10 minutes. Familiar and Confident return after at least 1 and 3
-                days. Known leaves the study deck.
-              </small>
+              <div className="practice">
+                <button className="outline" onClick={() => begin(available, false)}>
+                  Practise all {available.length}
+                </button>
+                <small>Early practice keeps the next review date if your rating stays the same.</small>
+              </div>
+              <details className="xpHelp">
+                <summary>
+                  How spaced repetition works <ChevronDown />
+                </summary>
+                <p>
+                  New learning cards are ready now. After a scheduled review, Learning repeats in 10
+                  minutes. Familiar, Confident and Known start at 1, 3 and 7 days. Successful reviews
+                  stretch the gap. A lower rating brings a card back sooner.
+                </p>
+                <p>
+                  Scheduled reviews earn XP. During early practice you can earn XP for a new personal
+                  best.
+                </p>
+              </details>
             </div>
           ) : (
             <Empty
@@ -989,7 +1115,18 @@ function Review(p: Shared) {
                   </button>
                 )}
                 <p>How well did you know it?</p>
-                <LevelButtons change={grade} />
+                <div className="reviewGrading">
+                  <small>Next review</small>
+                  <LevelButtons
+                    dueCard={current}
+                    change={grade}
+                    betterThan={
+                      current.due <= now
+                        ? 5
+                        : (p.cloud.db[`xp:${normalize(current.text)}`]?.best ?? current.level)
+                    }
+                  />
+                </div>
               </>
             )}
           </div>
@@ -1003,22 +1140,17 @@ function Review(p: Shared) {
             </button>
           }
         >
-          You reviewed {done} {done === 1 ? 'card' : 'cards'}. Your new levels are saved across all your
-          texts.
+          You reviewed {done} {done === 1 ? 'card' : 'cards'} and earned {xpLabel(earned)}.
+          {upcoming.length > 0 && (
+            <span className="nextDue">Next review · {dueText(upcoming[0].due, now)}</span>
+          )}
         </Empty>
       )}
     </div>
   )
 }
-function Statistics({ cloud: { db }, words, books }: Shared) {
-  const days = new Map<string, Activity>()
-  for (const [k, v] of Object.entries(db)) {
-    if (!k.startsWith('activity:')) continue
-    const key = k.split(':')[1],
-      before = days.get(key) || { reviews: 0, seconds: 0 },
-      val = v as Activity
-    days.set(key, { reviews: before.reviews + val.reviews, seconds: before.seconds + val.seconds })
-  }
+function Statistics({ progress, words, books }: Shared) {
+  const { days } = progress
   let streak = 0
   const offset = days.has(day()) ? 0 : 1
   while (days.has(day(dayBefore(streak + offset)))) streak++
@@ -1028,7 +1160,7 @@ function Statistics({ cloud: { db }, words, books }: Shared) {
     pc = words.length - wc
   const week = Array.from({ length: 7 }, (_, i) => dayBefore(6 - i))
   const peak = Math.max(60, ...week.map((d) => days.get(day(d))?.seconds || 0))
-  const time = (n: number) => (n < 60 ? n + 's' : Math.floor(n / 60) + 'm')
+  const time = duration
   const stats = [
     [BookMarked, words.length, 'Saved entries'],
     [Clock3, time(total), 'Active reading'],
@@ -1038,6 +1170,8 @@ function Statistics({ cloud: { db }, words, books }: Shared) {
   return (
     <div className="page">
       <Heading title="Statistics" sub="Your reading and review activity across devices." />
+      <Experience progress={progress} />
+      <ActivityGrid days={days} />
       <div className="metrics">
         {stats.map(([Icon, n, title]) => (
           <div key={title} className="panel metric">
@@ -1088,8 +1222,8 @@ function Statistics({ cloud: { db }, words, books }: Shared) {
         </div>
       </div>
       <small>
-        {books.length} {books.length === 1 ? 'text' : 'texts'} in your library. Reading time pauses after
-        two minutes without interaction or when you leave the tab.
+        {books.length} {books.length === 1 ? 'text' : 'texts'} in your library. Reading and review timers
+        pause after two minutes without interaction or when you leave the tab.
       </small>
     </div>
   )

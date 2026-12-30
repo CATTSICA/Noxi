@@ -34,25 +34,6 @@ export const paragraphs = [
   ],
 ]
 export const story = paragraphs.map((p) => p[0]).join('\n\n')
-export const demo: Record<string, number> = {
-  dimineață: 3,
-  liniștită: 4,
-  încet: 2,
-  străzile: 3,
-  fereastra: 2,
-  proaspăt: 4,
-  colț: 3,
-  pâine: 2,
-  piață: 3,
-  cafenea: 2,
-  spătarul: 4,
-  litere: 3,
-  apropii: 3,
-  pisica: 2,
-  șorț: 4,
-  aleg: 3,
-  pernă: 4,
-}
 export function normalize(s: string) {
   return s
     .normalize('NFC')

@@ -1863,3 +1863,809 @@ textarea:focus,
   color: #493870;
   overflow-wrap: anywhere;
 }
+
+/* Global familiarity. A phrase can mark its span, never override a word's fill. */
+.word.l0 {
+  --color: #dfedff;
+  box-shadow:
+    1.5px 0 var(--color),
+    -1.5px 0 var(--color);
+}
+.word.phraseLine:not(.marked) {
+  text-decoration: underline dotted var(--phrase) 1.8px;
+  text-underline-offset: 0.32em;
+}
+.phrase2 {
+  --phrase: #418970;
+}
+.phrase3 {
+  --phrase: #c08a28;
+}
+.phrase4 {
+  --phrase: #d46d7c;
+}
+.word.spot:not(.chosen) {
+  background: var(--color);
+  color: inherit;
+  outline: 1.5px dashed #8c60d6;
+  outline-offset: 3px;
+  box-shadow: none;
+}
+.word.l0.chosen:not(.rated) {
+  box-shadow: 0 0 0 2px #8e6ede;
+}
+.newLegend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.866rem;
+  color: var(--muted);
+}
+.newLegend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: #dcecff;
+  box-shadow: 0 0 0 1px #b2d1f6;
+  flex-shrink: 0;
+}
+.rate .newLegend {
+  margin-top: 16px;
+  justify-content: center;
+}
+.readingProgress {
+  gap: 20px;
+}
+.xpLink {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid #e6deef;
+  border-radius: 22px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  background: white;
+  color: #554480;
+}
+.xpLink:hover {
+  background: #f3eefc;
+  border-color: #c3b0ea;
+}
+.xpLink svg:not([size]) {
+  width: 17px;
+  height: 17px;
+  fill: #ffd371;
+  color: #d99025;
+}
+.xpLink b {
+  font-weight: 550;
+  color: #70677d;
+  border-left: 1px solid #e5e0ed;
+  padding-left: 9px;
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+/* The progress and activity views share the same daily entries. */
+.experience,
+.activity {
+  padding: 25px 30px;
+  margin-bottom: 21px;
+}
+.experience {
+  background: linear-gradient(112deg, #f0ebff, #fcfaff 85%);
+  border-color: #e2d9f7;
+}
+.levelSummary {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.xpStar {
+  height: 64px;
+  width: 64px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: #7250bd;
+  box-shadow: inset 0 -3px 4px #3915781c;
+  transform: rotate(-5deg);
+}
+.xpStar svg {
+  fill: #ffda8e;
+  color: #ffe7aa;
+  width: 36px;
+  height: 36px;
+  stroke-width: 1.2;
+}
+.xpStar svg + svg {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  width: 21px;
+  height: 21px;
+  fill: #f4c468;
+  color: #e6a638;
+  stroke-width: 1.6;
+}
+.levelInfo {
+  min-width: 175px;
+}
+.levelInfo h2 {
+  font: 650 1.88rem/1.26 var(--serif);
+  letter-spacing: -0.04em;
+  color: #3e2e68;
+}
+.levelInfo strong {
+  font-weight: 620;
+  font-size: 0.97rem;
+  color: #6b4eb3;
+}
+.xpMeter {
+  flex: 1;
+  margin-left: 2%;
+}
+.xpMeter .row {
+  font-size: 0.94rem;
+  color: #514174;
+}
+.xpMeter span {
+  font-variant-numeric: tabular-nums;
+  color: #726393;
+  font-size: 0.895rem;
+}
+.xpMeter .progress {
+  height: 11px;
+  background: #e6dff5;
+  margin: 12px 0 0;
+  box-shadow: inset 0 1px 2px #473c6910;
+}
+.xpMeter .progress i {
+  background: linear-gradient(90deg, #8162cd, #ab88e9);
+  transition: width 0.25s ease;
+}
+.xpHelp {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #e4dff1;
+}
+.xpHelp summary {
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  color: var(--deep);
+  font-size: 0.91rem;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}
+.xpHelp summary::-webkit-details-marker {
+  display: none;
+}
+.xpHelp summary svg {
+  width: 16px;
+  height: 16px;
+}
+.xpHelp[open] summary svg {
+  transform: rotate(180deg);
+}
+.xpHelp > div {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 14px 0;
+}
+.xpHelp p {
+  font-size: 0.925rem;
+  color: #615873;
+  margin-top: 8px;
+}
+.xpRate {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--stroke);
+  border-radius: 11px;
+  background: var(--tint);
+  padding: 11px 14px;
+  font-size: 0.925rem;
+}
+.xpRate b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.activity h2,
+.reviewHome h2 {
+  font: 650 1.54rem/1.25 var(--serif);
+  letter-spacing: -0.035em;
+}
+.heatControls {
+  gap: 14px;
+}
+.heatControls .tabs button {
+  padding: 0 15px;
+  min-height: 34px;
+}
+.heatControls .dropdown {
+  min-height: 40px;
+}
+.heatControls select {
+  padding-block: 8px;
+}
+.period {
+  gap: 8px;
+  margin: 17px 0 18px;
+  font-size: 0.96rem;
+}
+.period .icon:first-child {
+  margin-left: -7px;
+}
+.period .icon {
+  border: 1px solid #ebe8f1;
+  color: #57516a;
+  width: 32px;
+  height: 32px;
+}
+.period strong {
+  min-width: 164px;
+  text-align: center;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.period > span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.91rem;
+}
+.heatCanvas {
+  min-width: 0;
+}
+.heatScroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  position: relative;
+  padding: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #d6d1de transparent;
+}
+.heatGrid {
+  display: grid;
+  gap: clamp(3px, 0.3vw, 5px);
+  color: var(--muted);
+  font-size: 0.84rem;
+  align-items: center;
+}
+.yearGrid {
+  grid-template-columns: 34px repeat(var(--cols), minmax(0, 1fr));
+  min-width: 890px;
+}
+.heatLabel {
+  display: block;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  padding-bottom: 5px;
+  font-weight: 500;
+  overflow: visible;
+}
+.weekday {
+  font-size: 0.79rem;
+  line-height: 1;
+}
+.daySq {
+  border: 0;
+  border-radius: clamp(3px, 0.3vw, 5px);
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  position: relative;
+  font-size: 0.92rem;
+  line-height: 1;
+  font-weight: 550;
+}
+.daySq.today {
+  box-shadow: inset 0 0 0 1.5px #9583bd;
+}
+.daySq:not(.future):hover,
+.daySq[aria-pressed='true'] {
+  outline: 2px solid #6b4cb5;
+  outline-offset: 1px;
+  z-index: 1;
+}
+.tone0 {
+  background: #f0f1f5;
+  color: #535067;
+}
+.tone1 {
+  background: #bfdafb;
+  color: #294371;
+}
+.tone2 {
+  background: #78acec;
+  color: #132f58;
+}
+.tone3 {
+  background: #337fd0;
+  color: white;
+}
+.tone4 {
+  background: #134985;
+  color: white;
+}
+.daySq.future {
+  opacity: 0.42;
+}
+.yearGrid .daySq.future {
+  visibility: hidden;
+}
+.heatFooter {
+  margin: 15px 3px 18px;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+}
+.heatFooter small {
+  font-size: 0.84rem;
+}
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.swatches i {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+.swatches span:first-child {
+  margin-right: 3px;
+}
+.swatches span:last-child {
+  margin-left: 3px;
+}
+.selectedDay {
+  background: #f7f6fb;
+  border: 1px solid #eeebf5;
+  padding: 15px 19px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  font-size: 0.93rem;
+  color: #5a536d;
+}
+.selectedDay strong,
+.selectedDay span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.selectedDay strong {
+  margin-right: auto;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-weight: 650;
+}
+.selectedDay svg {
+  width: 18px;
+  height: 18px;
+  color: #8468c2;
+}
+.selectedDay span:last-child {
+  font-weight: 660;
+  color: #6144a9;
+}
+.selectedDay span:last-child svg {
+  color: #d39a28;
+  fill: #ffdb8d;
+}
+.oneMonth {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(240px, 1fr);
+  gap: 10%;
+  align-items: center;
+  padding: 0 6%;
+}
+.oneMonth .selectedDay {
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: 16px;
+  padding: 24px;
+}
+.oneMonth .selectedDay strong {
+  font-size: 1.1rem;
+}
+.monthGrid {
+  grid-template-columns: repeat(7, 1fr);
+  gap: 7px;
+  text-align: center;
+}
+.monthGrid .daySq {
+  border-radius: 9px;
+  max-width: 60px;
+  aspect-ratio: 1;
+  justify-self: center;
+}
+/* Review queue */
+.reviewHome {
+  padding: 27px 30px;
+}
+.reviewHead,
+.practice,
+.dueList h3 {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+.deckSymbol {
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  color: var(--purple);
+}
+.reviewHead p {
+  margin-top: 4px;
+}
+.reviewHead .primary {
+  margin-left: auto;
+}
+.dueList,
+.practice {
+  border-top: 1px solid var(--line);
+  margin-top: 23px;
+  padding-top: 20px;
+}
+.dueList h3 {
+  gap: 8px;
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+.dueList h3 svg {
+  color: var(--purple);
+  width: 19px;
+}
+.dueList .row {
+  padding-block: 8px;
+}
+.dueList .row span {
+  font-family: var(--serif);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dueList time {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #716b83;
+  font-size: 0.92rem;
+}
+.practice small {
+  line-height: 1.45;
+}
+.nextDue {
+  display: block;
+  margin-top: 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--deep);
+}
+.reviewGrading {
+  width: min(440px, 100%);
+  text-align: left;
+}
+.reviewGrading .levels {
+  margin-top: 6px;
+}
+.reviewGrading .interval {
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: #60586e;
+}
+.reviewGrading .points {
+  width: 53px;
+  font-size: 0.82rem;
+  text-align: right;
+  font-weight: 670;
+  color: #675398;
+}
+.reviewGrading kbd {
+  margin-left: 7px;
+}
+@media (max-width: 1050px) {
+  .oneMonth {
+    padding: 0;
+    gap: 5%;
+  }
+  .xpHelp > div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .xpMeter {
+    margin-left: 0;
+  }
+  .levelInfo {
+    min-width: 140px;
+  }
+  .selectedDay {
+    gap: 15px;
+    font-size: 0.89rem;
+  }
+  .levelSummary {
+    gap: 16px;
+  }
+}
+@media (max-width: 860px) {
+  .activity,
+  .experience {
+    padding: 21px;
+  }
+  .oneMonth {
+    grid-template-columns: minmax(0, 1fr) 230px;
+    gap: 3%;
+  }
+  .oneMonth .selectedDay {
+    padding: 17px;
+  }
+  .oneMonth .heatFooter small {
+    display: none;
+  }
+  .heatFooter .swatches {
+    margin-left: auto;
+  }
+  .rate .newLegend {
+    display: none;
+  }
+  .xpMeter .row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+  }
+  .selectedDay {
+    gap: 13px;
+  }
+  .selectedDay strong {
+    width: 100%;
+  }
+  .xpLink {
+    padding: 7px 10px;
+  }
+  .readingProgress {
+    gap: 10px;
+  }
+  .levelSummary {
+    gap: 13px;
+  }
+  .levelInfo h2 {
+    font-size: 1.55rem;
+  }
+  .xpStar {
+    width: 52px;
+    height: 52px;
+    border-radius: 18px;
+  }
+}
+@media (max-width: 650px) {
+  .heatHead {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .heatControls {
+    justify-content: space-between;
+    gap: 7px;
+  }
+  .heatControls select {
+    font-size: 0.875rem;
+    min-width: 0;
+    padding-left: 9px;
+    padding-right: 24px;
+  }
+  .heatControls .dropdown {
+    min-width: 0;
+  }
+  .heatControls .dropdown svg {
+    right: 6px;
+  }
+  .heatControls .tabs button {
+    font-size: 0.85rem;
+    padding: 0 11px;
+  }
+  .heatHead h2 {
+    font-size: 1.36rem;
+  }
+  .period {
+    margin: 13px 0 11px;
+    gap: 7px;
+    font-size: 0.92rem;
+    flex-wrap: wrap;
+  }
+  .period > span {
+    margin-left: 0;
+    flex-basis: 100%;
+    font-size: 0.86rem;
+  }
+  .heatFooter small {
+    display: none;
+  }
+  .period strong {
+    min-width: 135px;
+  }
+  .period .icon:first-child {
+    margin-left: 0;
+  }
+  .heatFooter {
+    margin-block: 10px 12px;
+  }
+  .oneMonth {
+    display: block;
+  }
+  .oneMonth .selectedDay,
+  .selectedDay {
+    flex-direction: column;
+    padding: 14px;
+    align-items: flex-start;
+    gap: 9px;
+  }
+  .oneMonth .selectedDay strong,
+  .selectedDay strong {
+    font-size: 1rem;
+  }
+  .monthGrid {
+    gap: 5px;
+  }
+  .monthGrid .daySq {
+    border-radius: 7px;
+    aspect-ratio: 1;
+    font-size: 0.86rem;
+  }
+  .heatLabel {
+    font-size: 0.81rem;
+  }
+  .heatScroll {
+    scrollbar-width: none;
+  }
+  .yearGrid {
+    min-width: 1095px;
+    gap: 4px;
+  }
+  .levelSummary {
+    display: grid;
+    grid-template-columns: 52px auto;
+    gap: 17px;
+  }
+  .levelInfo {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .xpMeter {
+    grid-column: 1/-1;
+  }
+  .xpMeter .row {
+    flex-direction: row;
+    align-items: center;
+    font-size: 0.875rem;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .xpMeter .row span {
+    font-size: 0.84rem;
+  }
+  .xpHelp > div {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .activity,
+  .experience {
+    padding: 17px;
+    margin-bottom: 14px;
+  }
+  .xpLink b {
+    display: none;
+  }
+  .xpLink {
+    gap: 4px;
+    font-size: 0.8rem;
+    padding: 6px 8px;
+  }
+  .xpLink svg:not([size]) {
+    width: 15px;
+    height: 15px;
+  }
+  .readingProgress {
+    gap: 7px;
+  }
+  .reviewHome {
+    padding: 19px;
+  }
+  .reviewHead {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .reviewHead h2 {
+    font-size: 1.24rem;
+  }
+  .reviewHead p {
+    font-size: 0.9rem;
+  }
+  .reviewHead .primary {
+    width: 100%;
+    margin-top: 6px;
+  }
+  .practice {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .reviewGrading .level {
+    gap: 6px;
+    padding: 0 9px;
+    font-size: 0.89rem;
+  }
+  .reviewGrading kbd {
+    display: none;
+  }
+  .reviewGrading .points {
+    width: 48px;
+    font-size: 0.78rem;
+  }
+  .reviewGrading .interval {
+    font-size: 0.83rem;
+  }
+  .dueList time {
+    font-size: 0.86rem;
+  }
+}
+@media (max-width: 360px) {
+  .reviewGrading .points {
+    display: none;
+  }
+  .xpLink svg:not([size]) {
+    display: none;
+  }
+  .heatControls .tabs button {
+    padding-inline: 7px;
+  }
+  .xpLink {
+    padding: 5px;
+  }
+  .tools .tool {
+    padding: 0 8px;
+  }
+  .period strong {
+    min-width: 0;
+  }
+  .period .link {
+    font-size: 0.8rem;
+  }
+}
+
+.rate .points {
+  margin-left: auto;
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: #6d667d;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.rate .points + kbd {
+  margin-left: 1px;
+}
+@media (max-width: 860px) {
+  .rate .points {
+    display: none;
+  }
+}

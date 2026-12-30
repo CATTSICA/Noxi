@@ -8,7 +8,7 @@ import {
   Clock3,
   Eye,
   EyeOff,
-  Highlighter,
+  Star,
   Languages,
   LoaderCircle,
   NotebookPen,
@@ -26,7 +26,9 @@ import {
   Type,
   BookOpen,
 } from 'lucide-react'
-import { normalize, demo } from './story'
+import { normalize } from './story'
+import { useStudyClock } from './study-clock'
+import { xpLabel, wordLevel } from './progress'
 import {
   type Selection,
   type Word,
@@ -115,8 +117,7 @@ export default function Reader(p: Props) {
     saved = db[`word:${key}`]
   const label = saved?.en || cached(sel?.q || '') || (answer.key === key ? answer.text : '')
   const failed = answer.key === key && answer.error && !label
-  const mark = db[`mark:${id}`],
-    off = !!db['example:off']
+  const mark = db[`mark:${id}`]
   const canSee = !hidden || shown
   const side = useRef<HTMLDivElement>(null)
   const textArea = useRef<HTMLTextAreaElement>(null)
@@ -136,7 +137,7 @@ export default function Reader(p: Props) {
       const pref = JSON.parse(localStorage.getItem('lumi-display') || '{}')
       if (pref.size) font(pref.size)
       if (pref.serif === false) face(false)
-      if (pref.colors === false) toggle(false)
+      if (pref.highlightVersion === 2 && pref.colors === false) toggle(false)
     } catch {}
     return () => media.removeEventListener('change', change)
   }, [])
@@ -145,7 +146,10 @@ export default function Reader(p: Props) {
     face(f)
     toggle(c)
     try {
-      localStorage.setItem('lumi-display', JSON.stringify({ size: s, serif: f, colors: c }))
+      localStorage.setItem(
+        'lumi-display',
+        JSON.stringify({ size: s, serif: f, colors: c, highlightVersion: 2 }),
+      )
     } catch {}
   }
   const place = useCallback(
@@ -217,46 +221,13 @@ export default function Reader(p: Props) {
       window.removeEventListener('scroll', move)
     }
   }, [remember, visibleWord])
-  useEffect(() => {
-    let last = Date.now(),
-      tick = last,
-      secs = 0
-    function active() {
-      last = Date.now()
-    }
-    function flush() {
-      if (secs) {
-        track(secs, 0)
-        secs = 0
-      }
-    }
-    function change() {
-      if (document.hidden) flush()
-      else {
-        active()
-        tick = Date.now()
-      }
-    }
-    const timer = setInterval(() => {
-      const now = Date.now()
-      if (!document.hidden && now - last < 120000) secs += Math.min(5, Math.round((now - tick) / 1000))
-      tick = now
-      if (secs >= 30) flush()
-    }, 5000)
-    window.addEventListener('pointerdown', active)
-    window.addEventListener('keydown', active)
-    window.addEventListener('scroll', active)
-    document.addEventListener('visibilitychange', change)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('pointerdown', active)
-      window.removeEventListener('keydown', active)
-      window.removeEventListener('scroll', active)
-      document.removeEventListener('visibilitychange', change)
-      flush()
+  useStudyClock(track, true)
+  useEffect(
+    () => () => {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-    }
-  }, [track])
+    },
+    [],
+  )
   useEffect(() => {
     const check = (e: PointerEvent) => {
       if (!tools.current?.contains(e.target as Node)) {
@@ -368,8 +339,7 @@ export default function Reader(p: Props) {
       interval: 0,
       reviews: prev?.reviews || 0,
     }
-    write(k, value)
-    if (starter && db['example:off'] === undefined) write('example:off', true)
+    const earned = p.rate(value)
     if (!value.en && canSee)
       translate(sel.q)
         .then((result) => {
@@ -380,7 +350,7 @@ export default function Reader(p: Props) {
     if (small) {
       pop(false)
       select(null)
-      toast('Saved as ' + levels[n])
+      if (!earned) toast('Saved as ' + levels[n])
     }
   }
   useHotkeys((n) => {
@@ -458,8 +428,8 @@ export default function Reader(p: Props) {
     speech.speak(u)
   }
   function renderWord(t: Word) {
-    const level =
-      db[`word:${t.key}`]?.level ?? ranges.get(t.start) ?? (starter && !off ? demo[t.key] : 0)
+    const level = wordLevel(db, t.key)
+    const phrase = ranges.get(t.start)
     const selected =
       small && !panel && range === null
         ? false
@@ -473,9 +443,11 @@ export default function Reader(p: Props) {
         role="button"
         tabIndex={0}
         data-at={t.start}
+        aria-description={level === 0 ? 'New word' : levels[level]}
         className={
           'word l' +
-          (colors ? level || 0 : 0) +
+          (colors ? level : 1) +
+          (colors && level !== 1 && phrase && phrase > 1 ? ' phraseLine phrase' + phrase : '') +
           (selected ? (saved && !drag ? ' chosen rated' : ' chosen') : '') +
           (marked ? ' marked' : '') +
           (spot === t.start ? ' spot' : '')
@@ -525,10 +497,23 @@ export default function Reader(p: Props) {
         </div>
       )}
       <div className="toolbar row spread">
-        <button className="back" onClick={() => go('Library')}>
-          <ChevronLeft />
-          <span>Back to </span>library
-        </button>
+        <div className="row readingProgress">
+          <button className="back" onClick={() => go('Library')}>
+            <ChevronLeft />
+            <span>Back to </span>library
+          </button>
+          <button
+            className="xpLink"
+            onClick={() => go('Statistics')}
+            aria-label={
+              'Level ' + p.progress.level + ', ' + xpLabel(p.progress.total) + '. Open statistics'
+            }
+            title={xpLabel(p.progress.remaining) + ' to level ' + (p.progress.level + 1)}
+          >
+            <Star /> <span>Lv. {p.progress.level}</span>
+            <b>{xpLabel(p.progress.total)}</b>
+          </button>
+        </div>
         <div className="row tools" ref={tools}>
           <div className="relative">
             <button
@@ -588,12 +573,10 @@ export default function Reader(p: Props) {
                     onChange={() => preferences(size, serif, !colors)}
                   />
                 </label>
-                {starter && (
-                  <label className="row spread">
-                    Example colours
-                    <input type="checkbox" checked={!off} onChange={() => write('example:off', !off)} />
-                  </label>
-                )}
+                <small className="newLegend">
+                  <i />
+                  Blue marks unrated words in every text. Press 1 to mark a word as known.
+                </small>
               </div>
             )}
           </div>
@@ -714,15 +697,6 @@ export default function Reader(p: Props) {
                   onClick={() => jumpPage(page + 1)}
                 >
                   Next
-                </button>
-              </div>
-            )}
-            {starter && !off && (
-              <div className="example">
-                <Highlighter />
-                Example colours are on. Only your own ratings count towards progress.
-                <button className="link" onClick={() => write('example:off', true)}>
-                  Turn off
                 </button>
               </div>
             )}
@@ -921,7 +895,18 @@ export default function Reader(p: Props) {
                       <small>Press 1–4</small>
                     )}
                   </div>
-                  <LevelButtons active={saved?.level} change={saveLevel} disabled={mode || !canSee} />
+                  <LevelButtons
+                    active={saved?.level}
+                    change={saveLevel}
+                    disabled={mode || !canSee}
+                    betterThan={db[`xp:${key}`]?.best ?? saved?.level ?? 5}
+                  />
+                  {colors && (
+                    <div className="newLegend">
+                      <i />
+                      Blue words are unrated
+                    </div>
+                  )}
                 </div>
               </>
             ) : (
@@ -940,13 +925,8 @@ export default function Reader(p: Props) {
                   Reading tip
                 </h3>
                 <p>
-                  {starter && !off && db['example:off'] === undefined ? (
-                    'Drag across words to translate a phrase. Example colours disappear after your first rating.'
-                  ) : (
-                    <>
-                      Drag across words to translate a phrase, or select a word and choose <b>Phrase</b>.
-                    </>
-                  )}
+                  Word ratings apply across all texts. Drag to select a phrase or tap a word and choose{' '}
+                  <b>Phrase</b>.
                 </p>
               </div>
               <img src="/pisica.webp" alt="" />
