@@ -20,8 +20,9 @@ import {
   X,
 } from 'lucide-react'
 import { useText, forgetText, Dialog, Empty, SearchBox, type Shared } from './lumi'
+import { useBookDetails, coverSrc } from './book-details'
 import { normalize } from './story'
-import { post, counts, coverage, type Book as Doc } from './model'
+import { post, counts, coverage, splitPages, bookmarkPercent, type Book as Doc } from './model'
 import {
   foldersFor,
   shelfFor,
@@ -125,24 +126,57 @@ function FolderDialog({
 }
 function OrganiseDialog({ book, p, close }: { book: Doc; p: LibraryProps; close: () => void }) {
   const edit = useOrganisation(p.cloud, p.books, shelfFor(p.cloud.db, book.id))
+  const details = useBookDetails(book)
+  const [saving, wait] = useState(false),
+    [error, fail] = useState('')
+  const custom = book.id !== 'cluj'
+  async function save() {
+    wait(true)
+    fail('')
+    try {
+      if (custom && details.changed) {
+        const updated = await post<Doc>(
+          'books',
+          { editId: book.id, version: book.updated || book.created, ...details.data },
+          60000,
+        )
+        p.cloud.write(`book:${book.id}`, updated)
+      }
+      edit.save(book.id)
+      close()
+      p.toast('Library updated')
+    } catch (e) {
+      fail((e as Error).message)
+    } finally {
+      wait(false)
+    }
+  }
   return (
-    <Dialog title="Organise text" close={close}>
-      <p className="editTitle">{book.title}</p>
-      {edit.fields}
+    <Dialog
+      title="Organise text"
+      close={() => {
+        if (!saving) close()
+      }}
+    >
+      <fieldset className="bookEditor" disabled={saving}>
+        {custom ? details.fields : <p className="editTitle">{book.title}</p>}
+        {edit.fields}
+      </fieldset>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       <div className="row end">
-        <button className="outline" onClick={close}>
+        <button className="outline" disabled={saving} onClick={close}>
           Cancel
         </button>
         <button
           className="primary"
-          disabled={edit.invalid}
-          onClick={() => {
-            edit.save(book.id)
-            close()
-            p.toast('Library updated')
-          }}
+          disabled={saving || details.preparing || edit.invalid || !details.title.trim()}
+          onClick={save}
         >
-          Save changes
+          {saving ? 'Saving…' : 'Save changes'}
         </button>
       </div>
     </Dialog>
@@ -424,11 +458,19 @@ function BookCard({
     c = coverage(f, known),
     mark = p.cloud.db[`mark:${b.id}`],
     pos = p.cloud.db[`pos:${b.id}`]
+  const progress = useMemo(
+    () => (body && mark ? bookmarkPercent(splitPages(body), mark, c.total) : ''),
+    [body, mark, c.total],
+  )
   const Icon = b.kind === 'Website' ? Globe2 : b.kind === 'PDF' ? FileText : Book
   return (
     <article className="bookpanel panel">
       <button className="bookmain" onClick={() => p.open(b)}>
-        {b.id === 'cluj' ? (
+        {b.cover ? (
+          <span className="photoCover">
+            <img loading="lazy" src={coverSrc(b)} alt="" />
+          </span>
+        ) : b.id === 'cluj' ? (
           <img src="/cluj.webp" alt="" />
         ) : (
           <span className={'bookart ' + b.kind}>
@@ -439,7 +481,8 @@ function BookCard({
           <small>
             {b.kind} {body && ' · ' + c.total.toLocaleString('en-GB') + ' words'}
           </small>
-          <h2>{b.title}</h2>
+          <h2 className={b.description ? 'withDescription' : ''}>{b.title}</h2>
+          {b.description && <span className="bookSummary">{b.description}</span>}
           <div className="row spread">
             <strong>{body ? c.percent + '% known' : error ? 'Unavailable' : 'Counting…'}</strong>
             <small>
@@ -472,22 +515,18 @@ function BookCard({
           ))}
         </div>
       )}
+      {mark && (
+        <button className="bookmarkRow" title={mark.label} onClick={() => p.open(b, mark)}>
+          <Bookmark fill="currentColor" />
+          <span>Open bookmark · Page {mark.page + 1}</span>
+          <b>{progress}</b>
+        </button>
+      )}
       <div className="row bookactions">
         <button className="link" onClick={() => (error ? retry() : p.open(b))}>
           <BookOpen />
           {error ? 'Retry' : pos ? 'Continue' : 'Read'}
         </button>
-        {mark && (
-          <button
-            className="link"
-            aria-label="Open bookmark"
-            title={mark.label}
-            onClick={() => p.open(b, mark)}
-          >
-            <Bookmark fill="currentColor" />
-            <span>Bookmark</span>
-          </button>
-        )}
         <button className="link organise" onClick={organise}>
           <Tags />
           Organise

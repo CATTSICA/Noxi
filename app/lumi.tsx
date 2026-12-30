@@ -373,12 +373,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
     if (earned || !cloud.cache.current[`xp:${key}`]) write(`xp:${key}`, ledger)
     if (earned) {
       const lvl = levelProgress(progress.total + earned)
-      toast(
-        '+' +
-          earned +
-          ' XP · ' +
-          (lvl.level > progress.level ? 'Level ' + lvl.level + ' reached!' : levels[value.level]),
-      )
+      if (lvl.level > progress.level) toast('Level ' + lvl.level + ' reached!')
     }
     return earned
   }

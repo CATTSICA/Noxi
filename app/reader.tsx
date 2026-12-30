@@ -27,6 +27,7 @@ import {
   BookOpen,
 } from 'lucide-react'
 import { Parallel, BilingualToggle } from './parallel'
+import { coverSrc } from './book-details'
 import { normalize } from './story'
 import { useStudyClock } from './study-clock'
 import { xpLabel, wordLevel } from './progress'
@@ -37,6 +38,7 @@ import {
   type Vocab,
   parsePage,
   splitPages,
+  bookmarkPercent,
   regex,
   cached,
   speak,
@@ -120,6 +122,10 @@ export default function Reader(p: Props) {
   const label = saved?.en || cached(sel?.q || '') || (answer.key === key ? answer.text : '')
   const failed = answer.key === key && answer.error && !label
   const mark = db[`mark:${id}`]
+  const markedPercent = useMemo(
+    () => (mark ? bookmarkPercent(pages, mark, total) : ''),
+    [pages, mark, total],
+  )
   const canSee = !hidden || shown
   const side = useRef<HTMLDivElement>(null)
   const textArea = useRef<HTMLTextAreaElement>(null)
@@ -254,8 +260,12 @@ export default function Reader(p: Props) {
     point(null)
     const token = tokens.find((t) => t.start >= selection.start)
     if (token) remember(token.start)
-    if (small && side.current) {
+    if (side.current) {
       side.current.scrollTop = 0
+      const panel = side.current.querySelector('.translation')
+      if (panel) panel.scrollTop = 0
+    }
+    if (small && side.current) {
       requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>('.word.chosen')
         if (!el || !side.current) return
@@ -341,7 +351,7 @@ export default function Reader(p: Props) {
       interval: 0,
       reviews: prev?.reviews || 0,
     }
-    const earned = p.rate(value)
+    p.rate(value)
     if (!value.en && canSee)
       translate(sel.q)
         .then((result) => {
@@ -352,7 +362,6 @@ export default function Reader(p: Props) {
     if (small) {
       pop(false)
       select(null)
-      if (!earned) toast('Saved as ' + levels[n])
     }
   }
   useHotkeys((n) => {
@@ -386,10 +395,13 @@ export default function Reader(p: Props) {
     const el = first
       ? document.querySelector<HTMLElement>('[data-at="' + first.start + '"]')?.getBoundingClientRect()
       : null
-    const at = first && el && el.top > 60 && el.bottom < window.innerHeight ? first.start : visibleWord()
-    write(`mark:${id}`, place(at))
+    const top = tools.current?.closest('.toolbar')?.getBoundingClientRect().bottom || 60
+    const at =
+      first && el && el.top >= top && el.bottom < window.innerHeight ? first.start : visibleWord()
+    const saved = place(at)
+    write(`mark:${id}`, saved)
     marks(false)
-    toast('Bookmark saved')
+    toast('Bookmark saved · ' + bookmarkPercent(pages, saved, total) + ' through')
   }
   function notepad() {
     if (!notes || (small && !panel)) {
@@ -596,7 +608,8 @@ export default function Reader(p: Props) {
           <div className="relative">
             <button
               aria-label={mark ? 'Bookmark options' : 'Save bookmark'}
-              className={'tool ' + (mark ? 'picked' : '')}
+              className={'tool bookmarkTool ' + (mark ? 'picked' : '')}
+              title={mark ? 'Bookmarked at ' + markedPercent : 'Save bookmark'}
               onClick={() => {
                 menu(false)
                 if (mark) marks(!bookmarks)
@@ -605,12 +618,14 @@ export default function Reader(p: Props) {
             >
               <Bookmark fill={mark ? 'currentColor' : 'none'} />
               <span>{mark ? 'Bookmarked' : 'Bookmark'}</span>
+              {mark && <b>{markedPercent}</b>}
             </button>
             {bookmarks && mark && (
               <div className="popover markmenu panel">
-                <small>
-                  Page {mark.page + 1} · {mark.label}…
-                </small>
+                <strong>
+                  {markedPercent} through · Page {mark.page + 1} of {pages.length}
+                </strong>
+                <small>{mark.label}…</small>
                 <button onClick={() => jumpPage(mark.page, mark)}>
                   <Bookmark />
                   Go to bookmark
@@ -649,7 +664,10 @@ export default function Reader(p: Props) {
           )}
           <div className="textbody">
             <div className="row spread titleline">
-              <h1 lang="ro">{book.title}</h1>
+              <div className="readerBookHeading">
+                {book.cover && <img src={coverSrc(book)} alt="Book cover" />}
+                <h1 lang="ro">{book.title}</h1>
+              </div>
               <button
                 className={'listen ' + (playing ? 'picked' : '')}
                 onClick={listen}
@@ -659,6 +677,12 @@ export default function Reader(p: Props) {
                 <span>{playing ? 'Stop' : 'Listen'}</span>
               </button>
             </div>
+            {book.description && (
+              <details className="readerDescription">
+                <summary>About this text</summary>
+                <p>{book.description}</p>
+              </details>
+            )}
             <div className="row spread readerMeta">
               <div className="meta row">
                 <Flag />

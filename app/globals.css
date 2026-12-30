@@ -293,8 +293,9 @@ nav button svg:not([size]) {
     transform: rotate(360deg);
   }
 }
+.shell { --reader-tools:85px; }
 .toolbar {
-  height: 85px;
+  height:var(--reader-tools);
 }
 .back {
   font-size: 0.96rem;
@@ -518,11 +519,12 @@ nav button svg:not([size]) {
 }
 .side {
   position: sticky;
-  top: 17px;
+  top:var(--reader-tools);
   display: flex;
   flex-direction: column;
   gap: 18px;
-  max-height: calc(100dvh - 26px);
+  max-height:calc(100vh - var(--reader-tools) - var(--reader-bottom, 24px));
+  max-height:calc(100dvh - var(--reader-tools) - var(--reader-bottom, 24px));
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: #d9d3e6 transparent;
@@ -1271,8 +1273,8 @@ textarea:focus,
   .readergrid {
     gap: 32px;
   }
-  .toolbar {
-    height: 92px;
+  .shell {
+    --reader-tools: 92px;
   }
 }
 @media (max-width: 1190px) {
@@ -1351,8 +1353,8 @@ textarea:focus,
     flex-shrink: 0;
     padding: 0;
   }
-  .toolbar {
-    height: 74px;
+  .shell {
+    --reader-tools: 74px;
   }
   .topinner {
     height: 71px;
@@ -1386,8 +1388,8 @@ textarea:focus,
   .topinner {
     width: 92%;
   }
-  .toolbar {
-    height: 71px;
+  .shell {
+    --reader-tools: 71px;
   }
   .readergrid {
     display: block;
@@ -1612,8 +1614,8 @@ textarea:focus,
   .shell {
     width: 93%;
   }
-  .toolbar {
-    height: 63px;
+  .shell {
+    --reader-tools: 63px;
   }
   .tool {
     padding: 0 10px;

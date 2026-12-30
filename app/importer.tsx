@@ -3,6 +3,7 @@ import { fromBrowser, isPublic } from './article'
 import { useState, useRef } from 'react'
 import { FileUp, Link2, TextCursorInput, LoaderCircle } from 'lucide-react'
 import { Dialog } from './lumi'
+import { useBookDetails } from './book-details'
 import { useOrganisation } from './shelf'
 import type { Cloud } from './sync'
 import { post, type Book } from './model'
@@ -106,9 +107,10 @@ export default function Importer({
     [kind, type] = useState('Text'),
     [url, link] = useState(''),
     [body, text] = useState(''),
-    [title, name] = useState(''),
     [err, error] = useState(''),
     [busy, wait] = useState('')
+  const details = useBookDetails()
+  const { name, title } = details
   const organisation = useOrganisation(cloud, books, { folder, tags: [] })
   const source = useRef<HTMLInputElement>(null)
   async function read(file: File) {
@@ -173,7 +175,7 @@ export default function Importer({
     try {
       const b = await post<Book>(
         'books',
-        { body: clean, title: title.trim() || clean.slice(0, 56).split('\n')[0], kind },
+        { ...details.data, body: clean, title: title.trim() || clean.slice(0, 56).split('\n')[0], kind },
         60000,
       )
       organisation.save(b.id)
@@ -201,13 +203,13 @@ export default function Importer({
         ).map(([v, Icon]) => (
           <button
             key={v}
-            disabled={!!busy}
+            disabled={!!busy || details.preparing}
             className={v === tab ? 'active' : ''}
             onClick={() => {
               if (tab === v) return
               set(v)
               text('')
-              name('')
+              details.reset()
               error('')
               type('Text')
             }}
@@ -227,7 +229,7 @@ export default function Importer({
             onChange={(e) => e.target.files?.[0] && read(e.target.files[0])}
           />
           <button
-            disabled={!!busy}
+            disabled={!!busy || details.preparing}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault()
@@ -265,20 +267,14 @@ export default function Importer({
       )}
       {(tab === 'Text' || body) && (
         <>
-          <label className="field">
-            Title
-            <input
-              maxLength={200}
-              value={title}
-              placeholder="Give this text a title"
-              onChange={(e) => name(e.target.value)}
-            />
-          </label>
+          <fieldset className="bookEditor" disabled={!!busy}>
+            {details.fields}
+          </fieldset>
           <label className="field">
             Romanian text
             <textarea
               lang="ro"
-              rows={7}
+              rows={tab === 'Text' ? 6 : 4}
               placeholder="Paste or type Romanian here…"
               value={body}
               onChange={(e) => text(e.target.value)}
@@ -292,10 +288,10 @@ export default function Importer({
             {tab !== 'Text' && (
               <button
                 className="link"
-                disabled={!!busy}
+                disabled={!!busy || details.preparing}
                 onClick={() => {
                   text('')
-                  name('')
+                  details.reset()
                 }}
               >
                 Choose another
@@ -303,7 +299,7 @@ export default function Importer({
             )}
             <button
               className="primary"
-              disabled={!body.trim() || !!busy || organisation.invalid}
+              disabled={!body.trim() || !!busy || details.preparing || organisation.invalid}
               onClick={save}
             >
               Save and read
@@ -323,8 +319,8 @@ export default function Importer({
         </div>
       )}
       <small>
-        Only the extracted text is saved. Selections without a saved or built-in meaning are sent to
-        MyMemory when you translate.
+        Lumi saves the extracted text, book details and optional cover photo. Untranslated selections go
+        to MyMemory when you translate.
       </small>
     </Dialog>
   )

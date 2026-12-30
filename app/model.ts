@@ -1,6 +1,14 @@
 import type { Ledger } from './progress'
 import { normalize, gloss } from './story'
-export type Book = { id: string; title: string; kind: string; created: number }
+export type Book = {
+  id: string
+  title: string
+  kind: string
+  created: number
+  description?: string
+  cover?: string
+  updated?: number
+}
 export type Vocab = {
   text: string
   en: string
@@ -89,6 +97,22 @@ export function splitPages(body: string) {
     offset = limit
   }
   return pages
+}
+// Position.at is a character offset within a reader page. Count complete
+// words before that point so bookmarks survive font and layout changes.
+export function bookmarkPercent(pages: string[], pos: Position, total: number) {
+  const page = Math.max(0, Math.min(pages.length - 1, pos.page))
+  let before = 0
+  for (let i = 0; i <= page; i++) {
+    const section = pages[i] || ''
+    for (const word of section.matchAll(regex)) {
+      if (i === page && word.index! >= pos.at) break
+      before++
+    }
+  }
+  if (!total || !before) return '0%'
+  if (before >= total - 1) return '100%'
+  return Math.max(0.1, Math.min(99.9, Math.round((before * 1000) / (total - 1)) / 10)) + '%'
 }
 export function parsePage(p: string) {
   const lines: Line[] = [],
