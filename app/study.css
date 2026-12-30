@@ -454,3 +454,58 @@
     padding-bottom: calc(210px + env(safe-area-inset-bottom));
   }
 }
+
+.voiceTitle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+.voiceTitle .voiceBox {
+  display: contents;
+}
+.voiceTitle h3 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.voiceButtons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.voiceButtons .slowVoice {
+  color: var(--purple);
+}
+.voiceSource {
+  grid-column: 1/-1;
+  color: var(--muted);
+  font-size: 0.77rem;
+  line-height: 1.45;
+  display: block;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+.voiceSource a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--deep);
+}
+.voiceSource.error {
+  color: var(--red, #cf4b61);
+}
+.voice-prompt .voiceSource,
+.voice-card .voiceSource {
+  margin-top: 7px;
+}
+.titleline:has(.voice-page) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 5px;
+}
+.voice-page {
+  display: contents;
+}
+.voice-page .voiceSource {
+  text-align: right;
+}

@@ -1,4 +1,6 @@
 'use client'
+import { stopAudio } from './pronunciation'
+import { AudioPrompt } from './audio-prompt'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BookOpen,
@@ -21,7 +23,6 @@ import {
   Settings2,
   Keyboard,
   ChevronDown,
-  Volume2,
   Layers3,
   PanelTop,
   Languages,
@@ -38,7 +39,6 @@ import {
   nums,
   day,
   dayBefore,
-  speak,
   cached,
   translate,
   type Book as Doc,
@@ -333,7 +333,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
   }, [])
   const go = (s: Screen) => {
     if (s !== 'Reader') choose((prev) => (prev?.pos ? { ...prev, pos: undefined } : prev))
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    stopAudio()
     setScreen(s)
     history.pushState(null, '', '#' + s.toLowerCase())
     window.scrollTo(0, 0)
@@ -558,6 +558,16 @@ export default function ReaderApp({ owner }: { owner: string }) {
             hints and untranslated passages in bilingual mode go to MyMemory, subject to its daily limit.
             The latest 60 translated pages can be kept in this browser.
           </p>
+          <h3>Romanian audio</h3>
+          <p>
+            Tap the speaker to listen or the tortoise to hear it more slowly. When a matching Lingua
+            Libre recording is available, Lumi requests that audio file from Wikimedia Commons. Otherwise
+            Mihai reads the text on your device. The first download is about 45 MB. If Mihai can’t load,
+            Lumi tries a Romanian voice installed on your device.
+          </p>
+          <a className="link" href="/romanian/credits.txt" target="_blank" rel="noreferrer">
+            Audio sources and licences
+          </a>
           <h3>Reading shortcuts</h3>
           <p>
             Click a word or drag across a phrase. On touchscreens, tap a word, choose{' '}
@@ -735,11 +745,9 @@ function Vocabulary(p: Shared) {
       )}
       {edit && (
         <Dialog title="Edit vocabulary" close={() => select(null)}>
-          <div className="row">
+          <div className="voiceTitle">
             <h3 className="wrap">{edit.text}</h3>
-            <button className="icon" aria-label="Listen" onClick={() => speak(edit.text)}>
-              <Volume2 />
-            </button>
+            <AudioPrompt variant="word" text={edit.text} />
           </div>
           <label className="field">
             English
@@ -902,7 +910,7 @@ function Review(p: Shared) {
           home={session === null}
           change={(m) => {
             if (mode === m) return
-            window.speechSynthesis?.cancel()
+            stopAudio()
             p.cloud.write('prefs:practiceMode', m)
             flip(false)
           }}

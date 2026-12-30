@@ -1,17 +1,8 @@
 'use client'
 import { useMemo, useState, type ReactNode } from 'react'
-import {
-  Languages,
-  TextCursorInput,
-  ListChecks,
-  Headphones,
-  Volume2,
-  Check,
-  X,
-  LoaderCircle,
-} from 'lucide-react'
+import { Languages, TextCursorInput, ListChecks, Headphones, Check, X, LoaderCircle } from 'lucide-react'
 import { normalize } from './story'
-import { cached, translate, regex, speak, type Vocab } from './model'
+import { cached, translate, regex, type Vocab } from './model'
 import { AudioPrompt } from './audio-prompt'
 import { Flag } from './lumi'
 
@@ -166,9 +157,7 @@ export function PracticeCard({
         <>
           <Flag />
           <h2 lang="ro">{card.text}</h2>
-          <button className="icon" aria-label="Listen in Romanian" onClick={() => speak(card.text)}>
-            <Volume2 />
-          </button>
+          <AudioPrompt variant="card" text={card.text} />
           {card.context !== card.text && <p lang="ro">{card.context}</p>}
         </>
       )}
@@ -227,7 +216,7 @@ export function PracticeCard({
                 : 'Write the Romanian translation'}
           </p>
           {listening ? (
-            <AudioPrompt text={card.text} />
+            <AudioPrompt text={card.text} hideSource={!reveal} />
           ) : gap ? (
             <>
               <h2 lang="ro" className="gapPrompt">
@@ -279,15 +268,7 @@ export function PracticeCard({
                 </div>
               )}
               <h2 lang="ro">{card.text}</h2>
-              {!listening && (
-                <button
-                  className="icon"
-                  aria-label="Listen in Romanian"
-                  onClick={() => speak(card.text)}
-                >
-                  <Volume2 />
-                </button>
-              )}
+              {!listening && <AudioPrompt variant="card" text={card.text} />}
               {card.context !== card.text && <p lang="ro">{card.context}</p>}
             </>
           )}

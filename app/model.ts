@@ -186,18 +186,6 @@ export function schedule(v: Vocab, level: number, now = Date.now()): Vocab {
   else next.setDate(next.getDate() + interval)
   return { ...v, level, reviews: v.reviews + 1, interval, updated: now, due: next.getTime() }
 }
-export function speak(s: string, en = false) {
-  if (!('speechSynthesis' in window)) return
-  window.speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(s)
-  u.lang = en ? 'en-GB' : 'ro-RO'
-  u.rate = 0.88
-  const voice = window.speechSynthesis
-    .getVoices()
-    .find((v) => v.lang.toLowerCase().startsWith(en ? 'en' : 'ro'))
-  if (voice) u.voice = voice
-  window.speechSynthesis.speak(u)
-}
 const memo = new Map<string, string>()
 export function cached(q: string) {
   return gloss(q) || memo.get(normalize(q)) || ''

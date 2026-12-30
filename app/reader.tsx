@@ -1,4 +1,5 @@
 'use client'
+import { AudioPrompt } from './audio-prompt'
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import {
   Bookmark,
@@ -13,11 +14,8 @@ import {
   LoaderCircle,
   NotebookPen,
   Pencil,
-  Play,
-  Square,
   TextSelect,
   TextQuote,
-  Volume2,
   X,
   Lightbulb,
   Trash2,
@@ -41,7 +39,6 @@ import {
   bookmarkPercent,
   regex,
   cached,
-  speak,
   translate,
   levels,
 } from './model'
@@ -107,7 +104,6 @@ export default function Reader(p: Props) {
   const [hidden, hide] = useState(false),
     [shown, reveal] = useState(false)
   const [bilingual, dual] = useState(false)
-  const [playing, play] = useState(false)
   const [mode, edit] = useState(false),
     [input, meaning] = useState('')
   const [answer, setAnswer] = useState({ key: '', text: '', error: false })
@@ -230,12 +226,6 @@ export default function Reader(p: Props) {
     }
   }, [remember, visibleWord])
   useStudyClock(track, true)
-  useEffect(
-    () => () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-    },
-    [],
-  )
   useEffect(() => {
     const check = (e: PointerEvent) => {
       if (!tools.current?.contains(e.target as Node)) {
@@ -369,10 +359,6 @@ export default function Reader(p: Props) {
   }, clear)
   function jumpPage(to: number, where?: Position) {
     if (to < 0 || to >= pages.length) return
-    if (playing) {
-      window.speechSynthesis?.cancel()
-      play(false)
-    }
     setPage(to)
     setPosition(to + 1)
     select(null)
@@ -418,28 +404,6 @@ export default function Reader(p: Props) {
       hide(false)
       if (!sel) pop(false)
     }
-  }
-  function listen() {
-    if (!('speechSynthesis' in window)) {
-      toast('Audio isn’t available in this browser.')
-      return
-    }
-    if (playing) {
-      window.speechSynthesis.cancel()
-      play(false)
-      return
-    }
-    const speech = window.speechSynthesis
-    speech.cancel()
-    const u = new SpeechSynthesisUtterance(current)
-    u.lang = 'ro-RO'
-    u.rate = 0.88
-    u.onend = () => play(false)
-    u.onerror = () => play(false)
-    const ro = speech.getVoices().find((v) => v.lang.startsWith('ro'))
-    if (ro) u.voice = ro
-    play(true)
-    speech.speak(u)
   }
   function renderWord(t: Word, linked = false, context = false) {
     const level = wordLevel(db, t.key)
@@ -668,14 +632,7 @@ export default function Reader(p: Props) {
                 {book.cover && <img src={coverSrc(book)} alt="Book cover" />}
                 <h1 lang="ro">{book.title}</h1>
               </div>
-              <button
-                className={'listen ' + (playing ? 'picked' : '')}
-                onClick={listen}
-                aria-label={playing ? 'Stop reading' : 'Listen to page'}
-              >
-                {playing ? <Square fill="currentColor" /> : <Play fill="currentColor" />}
-                <span>{playing ? 'Stop' : 'Listen'}</span>
-              </button>
+              <AudioPrompt key={page} text={current} variant="page" />
             </div>
             {book.description && (
               <details className="readerDescription">
@@ -825,17 +782,11 @@ export default function Reader(p: Props) {
             {sel ? (
               <>
                 <div className="definition">
-                  <div className="row spread">
+                  <div className="voiceTitle">
                     <h3 lang="ro" className={sel.q.length > 32 ? 'long' : ''}>
                       {sel.q}
                     </h3>
-                    <button
-                      className="speaker"
-                      aria-label="Listen to selection"
-                      onClick={() => speak(sel.q)}
-                    >
-                      <Volume2 />
-                    </button>
+                    <AudioPrompt variant="selection" text={sel.q} />
                   </div>
                   {!canSee ? (
                     <button className="outline reveal" onClick={() => reveal(true)}>

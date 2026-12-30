@@ -1,0 +1,25 @@
+Romanian pronunciation in Lumi
+
+Original, unmodified recordings from Lingua Libre via Wikimedia Commons.
+Each recording links to its file and speaker in Lumi. The slower control changes
+the playback speed only. Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+The adapted Romanian filename index (recordings.json) uses the English Wiktionary
+Romanian extract via Kaikki / Wiktextract, by Tatu Ylonen and contributors.
+https://kaikki.org/dictionary/Romanian/
+https://en.wiktionary.org/ — CC BY-SA 4.0. This index uses the same licence.
+
+Romanian voice: Piper, Mihai (ro_RO, medium). CC0 source dataset.
+https://huggingface.co/rhasspy/piper-voices/tree/main/ro/ro_RO/mihai/medium
+See model.txt. Model weights compressed to float16 with float32 inference.
+Original model SHA256 ac9e1be65c059279c53500f11e8c276657c7e48a2d33b733add35dbe75748e29
+
+ONNX Runtime Web 1.22.0, Microsoft Corporation, MIT (ORT-LICENSE.txt).
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+Piper phonemization by Michael Hansen and contributors, MIT (PIPER-LICENSE.txt).
+https://github.com/wide-video/piper-phonemize
+Includes eSpeak NG, GPL v3 or later (COPYING.txt).
+https://github.com/rhasspy/espeak-ng
+WASM from @diffusionstudio/piper-wasm 1.0.0, with dictionary data trimmed to
+Romanian and English and the JS loader exported as a module.
+https://www.npmjs.com/package/@diffusionstudio/piper-wasm/v/1.0.0
