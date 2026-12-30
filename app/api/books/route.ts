@@ -24,7 +24,9 @@ export async function POST(req: Request) {
   const { title, body, kind, remove } = (await req.json()) as Record<string, string>
   if (remove && /^[a-f0-9-]{36}$/.test(remove)) {
     await env.DB!.batch(
-      ['book', 'pos', 'mark', 'note'].map((k) => upsert(owner, k + ':' + remove, null, Date.now())),
+      ['book', 'pos', 'mark', 'note', 'shelf'].map((k) =>
+        upsert(owner, k + ':' + remove, null, Date.now()),
+      ),
     )
     await env.BUCKET!.delete(objectKey(owner, remove))
     return json({ ok: true })

@@ -1,0 +1,408 @@
+:root {
+  --surface: white;
+  --folder-line: #cfc0ef;
+  --badge-bg: #f0eff5;
+  --badge-ink: #605972;
+}
+.rightTop .themeButton {
+  width: 38px;
+  height: 38px;
+  color: var(--deep);
+  background: var(--wash);
+  border-radius: 50%;
+}
+.themeButton svg:not([size]) {
+  width: 20px;
+  height: 20px;
+}
+.themeButton:hover {
+  box-shadow: 0 0 0 2px var(--folder-line);
+}
+.libraryPage .heading {
+  margin-bottom: 22px;
+}
+.libraryPage .heading p {
+  font-size: 0.96rem;
+}
+.libraryPage .newFolder {
+  color: var(--deep);
+  border-color: var(--folder-line);
+}
+.folderRow,
+.folderTab,
+.tagRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.folderRow {
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.folderTab {
+  gap: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 12px;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+.folderTab button {
+  min-height: 42px;
+  min-width: 0;
+  font-size: 0.925rem;
+  padding: 0 13px;
+  border-radius: 11px;
+}
+.folderTab button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 22ch;
+}
+.folderTab button svg:not([size]) {
+  color: var(--purple);
+  width: 18px;
+  height: 18px;
+}
+.folderTab small {
+  min-width: 22px;
+  font-weight: 650;
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  border-radius: 7px;
+}
+.folderTab.active,
+.folderTab:hover,
+.libraryFilters .picked {
+  border-color: var(--folder-line);
+  background: var(--wash);
+  color: var(--deep);
+}
+.folderTab.active small {
+  background: var(--surface);
+  color: var(--deep);
+}
+.folderTab .editFolder {
+  flex-shrink: 0;
+  min-height: 24px;
+  padding: 8px 13px 8px 11px;
+  border-left: 1px solid var(--folder-line);
+  border-radius: 0 9px 9px 0;
+}
+.editFolder:hover {
+  background: var(--surface);
+}
+.folderTab button.editFolder svg:not([size]) {
+  width: 15px;
+  height: 15px;
+}
+.libraryFilters {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) 148px minmax(115px, 165px) auto 190px;
+  gap: 12px;
+  margin: 22px 0;
+}
+.libraryFilters .search,
+.libraryFilters .dropdown,
+.shelfFields .dropdown {
+  min-width: 0;
+}
+.libraryFilters select,
+.shelfFields select {
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+.libraryFilters .sortLibrary select {
+  padding-left: 38px;
+}
+.sortLibrary svg:first-child {
+  left: 12px;
+  color: var(--muted);
+}
+.resultSummary {
+  margin: -5px 0 16px;
+  gap: 15px;
+}
+.resultSummary .link {
+  font-size: 0.875rem;
+  gap: 4px;
+}
+.resultSummary .link svg:not([size]) {
+  width: 15px;
+}
+.bookpanel .bookactions {
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 18px 12px 22px;
+}
+.bookactions .link {
+  min-height: 38px;
+  gap: 6px;
+}
+.bookactions .organise {
+  margin-left: auto;
+  color: var(--badge-ink);
+}
+.bookactions .organise:hover {
+  color: var(--deep);
+}
+.bookactions .icon {
+  margin-left: 0;
+}
+.bookactions .icon:hover {
+  color: #b83759;
+}
+.bookactions .link span {
+  display: none;
+}
+.cardTags {
+  padding: 0 22px 10px;
+}
+.tagRow {
+  gap: 7px;
+  min-width: 0;
+}
+.tagPill {
+  min-height: 30px;
+  gap: 5px;
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.81rem;
+  max-width: 100%;
+  font-weight: 550;
+}
+.tagPill span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.tagPill svg:not([size]) {
+  width: 14px;
+  height: 14px;
+}
+.tagPill.selected,
+.folderPill,
+.tagPill:hover {
+  background: var(--wash);
+  color: var(--deep);
+}
+.tagPill.selected,
+.tagPill:hover {
+  box-shadow: inset 0 0 0 1px var(--folder-line);
+}
+.folderPill {
+  border-radius: 8px;
+}
+.shelfFields,
+.shelfFields .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.shelfFields .field {
+  gap: 9px;
+}
+.shelfFields .tagRow {
+  padding: 2px;
+}
+.shelfFields .tagPill {
+  font-size: 0.875rem;
+  min-height: 34px;
+}
+.suggestions {
+  max-height: 122px;
+  overflow: auto;
+}
+.editTitle {
+  margin-top: -10px;
+}
+.tagInput .outline {
+  height: 46px;
+  width: 46px;
+  flex-shrink: 0;
+  color: var(--purple);
+}
+.organiseImport summary {
+  cursor: pointer;
+  color: var(--deep);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.organiseImport[open] summary {
+  margin-bottom: 14px;
+}
+.folderDialogActions,
+.emptyActions {
+  flex-wrap: wrap;
+}
+.folderDialogActions .error {
+  margin-right: auto;
+  min-height: 40px;
+}
+.emptyActions {
+  justify-content: center;
+}
+@media (min-width: 861px) and (max-width: 1280px) {
+  .rightTop {
+    gap: 12px;
+  }
+  .cloud span {
+    display: none;
+  }
+}
+@media (min-width: 861px) and (max-width: 1110px) {
+  .rightTop .import span {
+    display: none;
+  }
+  .topinner {
+    gap: 10px;
+  }
+  nav {
+    gap: 14px;
+  }
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  nav button svg:not([size]) {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  .libraryFilters {
+    grid-template-columns: 1fr 1fr 1fr 1.15fr;
+    gap: 10px;
+  }
+  .libraryFilters .search {
+    grid-column: 1/-1;
+  }
+  .libraryFilters .outline {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 735px) {
+  .libraryFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin: 16px 0;
+  }
+  .libraryFilters .search {
+    grid-column: span 2;
+  }
+  .folderRow {
+    gap: 8px;
+    padding-bottom: 16px;
+  }
+  .folderTab button {
+    padding: 0 10px;
+    gap: 7px;
+    font-size: 0.89rem;
+  }
+  .libraryFilters select {
+    font-size: 0.9rem;
+    padding-left: 11px;
+    padding-right: 28px;
+  }
+  .libraryFilters .dropdown svg:last-child {
+    right: 9px;
+  }
+  .libraryFilters .sortLibrary select {
+    padding-left: 32px;
+  }
+  .sortLibrary svg:first-child {
+    left: 9px;
+  }
+  .libraryPage .heading {
+    margin-bottom: 18px;
+  }
+  .libraryPage .heading p {
+    font-size: 0.86rem;
+  }
+  .libraryPage .newFolder {
+    padding: 0 12px;
+    font-size: 0.9rem;
+  }
+  .bookpanel .bookactions {
+    gap: 9px;
+    padding-inline: 16px;
+  }
+  .libraryPage .bookactions .link {
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 440px) {
+  .rightTop {
+    gap: 8px;
+  }
+  .rightTop .themeButton {
+    width: 34px;
+    height: 34px;
+  }
+  .libraryFilters .sortLibrary svg:first-child {
+    display: none;
+  }
+  .libraryFilters .sortLibrary select {
+    padding-left: 12px;
+  }
+  .libraryPage .heading {
+    align-items: flex-start;
+  }
+  .libraryPage .heading p {
+    white-space: nowrap;
+  }
+  .libraryPage .heading h1 {
+    font-size: 1.75rem;
+  }
+  .libraryPage .newFolder {
+    gap: 5px;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .libraryPage .heading {
+    position: relative;
+  }
+  .libraryPage .newFolder {
+    position: absolute;
+    right: 0;
+    min-height: 36px;
+    font-size: 0.82rem;
+  }
+  .libraryFilters .outline {
+    font-size: 0.85rem;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .libraryFilters select {
+    font-size: 0.84rem;
+    padding-right: 23px;
+  }
+  .topinner {
+    gap: 9px;
+  }
+  .rightTop {
+    gap: 6px;
+  }
+  .rightTop .import {
+    padding: 0 9px;
+  }
+}
+
+.shelfFields label small {
+  margin-left: 5px;
+  font-weight: 450;
+  font-size: 0.81rem;
+}
+.shelfFields .tagRow:not(.suggestions) {
+  max-height: 160px;
+  overflow: auto;
+}
+.shelfFields .tagRow .tagPill {
+  min-width: 0;
+}

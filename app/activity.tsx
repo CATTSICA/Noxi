@@ -292,7 +292,7 @@ export function ActivityGrid({ days }: { days: Map<string, DayStats> }) {
             </div>
           </div>
           <div className="heatFooter">
-            <small>{legends[metric][4]} for the darkest blue</small>
+            <small>Highest band · {legends[metric][4]}</small>
             <div className="swatches">
               <span>Less</span>
               {legends[metric].map((label, i) => (

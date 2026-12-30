@@ -1,0 +1,327 @@
+/* The header toggle applies the palette to the whole document, including modal dialogs. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #16151f;
+  --surface: #22212e;
+  --ink: #f5f2fc;
+  --muted: #beb9d0;
+  --line: #3e3b51;
+  --purple: #c3a9ff;
+  --deep: #ddcbff;
+  --wash: #3c305c;
+  --folder-line: #756099;
+  --badge-bg: #343243;
+  --badge-ink: #d3cee4;
+  --control: #49455d;
+  --accent: #7952ce;
+  --blue-word: #294873;
+  --selection: #60428c;
+}
+[data-theme='dark'] :is(.top, nav, .panel, dialog, .search, .dropdown, .chip, .xpLink) {
+  background: var(--surface);
+  border-color: var(--line);
+}
+[data-theme='dark'] :is(.logo, .levelInfo h2, .level, .answer, .scratch label, .xpMeter .row, .xpLink) {
+  color: var(--ink);
+}
+[data-theme='dark'] .logo path:first-child {
+  fill: #a68af6;
+}
+[data-theme='dark'] .logo path:nth-child(2) {
+  fill: #9168e8;
+}
+[data-theme='dark']
+  :is(
+    .back,
+    nav button,
+    .icon,
+    .tabs button,
+    .hint p,
+    .vrow > span,
+    .dueList time,
+    .xpHelp p,
+    .xpMeter span,
+    .xpLink b,
+    .reviewGrading .interval,
+    .rate .points
+  ) {
+  color: var(--muted);
+}
+[data-theme='dark']
+  :is(
+    nav button.active,
+    nav button:hover,
+    .back:hover,
+    .tabs button.active,
+    .hint h3,
+    .levelInfo strong,
+    .selectedDay span:last-child,
+    .selectedDay svg
+  ) {
+  color: var(--purple);
+}
+[data-theme='dark'] .avatar {
+  background: #47336d;
+  color: #e4d6ff;
+  box-shadow: inset 0 0 0 1px #644995;
+}
+[data-theme='dark'] .themeButton {
+  color: #ffd57e;
+}
+[data-theme='dark'] .primary {
+  background: var(--accent);
+  color: white;
+}
+[data-theme='dark'] .primary:not(:disabled):hover {
+  background: #865adb;
+}
+[data-theme='dark'] .danger {
+  background: #ae3859;
+}
+[data-theme='dark'] .danger:not(:disabled):hover {
+  background: #bd4165;
+}
+[data-theme='dark'] :is(.warn, .error, .link.error, .bookactions .icon:hover) {
+  color: #ff99ac;
+}
+[data-theme='dark'] .alert {
+  background: #573921;
+  color: #ffe1b9;
+}
+[data-theme='dark'] .remote {
+  background: var(--wash);
+  color: var(--deep);
+}
+[data-theme='dark'] :is(.outline, .tool, .period .icon) {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--control);
+}
+[data-theme='dark'] :is(.listen, .speaker, .newFolder, .drop) {
+  color: var(--deep);
+  background: var(--wash);
+  border-color: var(--folder-line);
+}
+[data-theme='dark']
+  :is(
+    .tool:hover,
+    .picked,
+    .outline:not(:disabled):hover,
+    .icon:hover,
+    .speaker:hover,
+    .avatar:hover,
+    .listen:hover,
+    .chip.selected,
+    .chip:hover,
+    .xpLink:hover
+  ) {
+  background: #463665;
+  border-color: #8168b5;
+  color: var(--deep);
+}
+[data-theme='dark'] :is(.search, .dropdown) {
+  border-color: var(--control);
+}
+[data-theme='dark'] .libraryFilters .dropdown.picked {
+  border-color: var(--folder-line);
+  background: var(--wash);
+}
+[data-theme='dark'] .search:focus-within {
+  border-color: var(--purple);
+}
+[data-theme='dark'] .search input {
+  background: transparent;
+}
+[data-theme='dark'] :is(textarea, .field input) {
+  background: #191824;
+  border-color: var(--control);
+}
+[data-theme='dark'] :is(input, textarea)::placeholder {
+  color: #a6a1b9;
+  opacity: 1;
+}
+[data-theme='dark'] option {
+  color: var(--ink);
+  background: var(--surface);
+}
+[data-theme='dark'] dialog::backdrop {
+  background: #060611aa;
+}
+[data-theme='dark'] :is(.tabs, .progress, .selectedDay) {
+  background: #323044;
+}
+[data-theme='dark'] .tabs button.active {
+  background: #494063;
+  color: #f1eaff;
+}
+[data-theme='dark'] :is(.rangebar, .toast) {
+  background: #503b7c;
+  box-shadow: 0 6px 23px #07051050;
+}
+[data-theme='dark'] .rangebar .icon {
+  color: white;
+}
+[data-theme='dark'] .bookart {
+  background: #39305a;
+  color: #c5abfc;
+}
+[data-theme='dark'] .bookart.Website {
+  background: #1b453d;
+  color: #88dec1;
+}
+[data-theme='dark'] .bookart.PDF {
+  background: #543337;
+  color: #ffa28d;
+}
+[data-theme='dark'] .bookart.EPUB {
+  background: #514026;
+  color: #f6cb76;
+}
+[data-theme='dark'] :is(.cover, .bookmain img) {
+  filter: brightness(0.81);
+}
+[data-theme='dark'] .side,
+[data-theme='dark'] .heatScroll {
+  scrollbar-color: #514b67 transparent;
+}
+[data-theme='dark'] .side::-webkit-scrollbar-thumb {
+  background: #514b67;
+}
+@media (max-width: 860px) {
+  [data-theme='dark'] .side {
+    background: var(--surface);
+    box-shadow: 0 -8px 26px #0e0b1660;
+  }
+}
+[data-theme='dark'] .hint {
+  background: #302744;
+}
+[data-theme='dark'] .saved {
+  color: #89dfbc;
+}
+[data-theme='dark'] :is(.prose, .selectiontools span, .xpLink b, .xpHelp, .selectedDay) {
+  border-color: var(--line);
+}
+[data-theme='dark'] .prose {
+  color: #faf8ff;
+}
+[data-theme='dark'] .word.l0 {
+  --color: var(--blue-word);
+}
+[data-theme='dark'] .l1 {
+  --color: transparent;
+  --dot: #c6becf;
+  --tint: #302e3e;
+  --stroke: #57536a;
+}
+[data-theme='dark'] .l2 {
+  --color: #195641;
+  --dot: #79ddb0;
+  --tint: #1d4138;
+  --stroke: #377b62;
+}
+[data-theme='dark'] .l3 {
+  --color: #6a4917;
+  --dot: #ffca58;
+  --tint: #48381e;
+  --stroke: #896a32;
+}
+[data-theme='dark'] .l4 {
+  --color: #743347;
+  --dot: #ff8da5;
+  --tint: #472937;
+  --stroke: #8c475e;
+}
+[data-theme='dark'] .l1 .leveldot {
+  background: transparent;
+}
+[data-theme='dark'] .newLegend i {
+  background: var(--blue-word);
+  box-shadow: 0 0 0 1px #75a8ed;
+}
+[data-theme='dark'] .phrase2 {
+  --phrase: #82efbb;
+}
+[data-theme='dark'] .phrase3 {
+  --phrase: #ffcf61;
+}
+[data-theme='dark'] .phrase4 {
+  --phrase: #ff92aa;
+}
+[data-theme='dark'] .word.marked {
+  text-decoration-color: #cdb3ff;
+}
+[data-theme='dark'] .word.spot:not(.chosen),
+[data-theme='dark'] .word.chosen.rated {
+  outline-color: var(--purple);
+}
+[data-theme='dark'] .word.chosen:not(.rated) {
+  background: var(--selection);
+  color: white;
+  box-shadow: 0 0 0 2px var(--purple);
+}
+@media (hover: hover) {
+  [data-theme='dark'] .word:hover:not(.chosen):not(.spot) {
+    background: var(--selection);
+    color: white;
+    box-shadow: 0 0 0 2px var(--selection);
+  }
+}
+[data-theme='dark'] kbd {
+  background: #171523b8;
+  color: var(--ink);
+}
+[data-theme='dark'] .vrow.thead {
+  background: #312c45;
+  color: var(--deep);
+}
+[data-theme='dark'] .experience {
+  background: linear-gradient(112deg, #362852, #252133 85%);
+  border-color: #504367;
+}
+[data-theme='dark'] .xpMeter .progress {
+  background: #4b4063;
+}
+[data-theme='dark'] .xpMeter .progress i {
+  background: linear-gradient(90deg, #9a79eb, #cdacff);
+}
+[data-theme='dark'] .xpLink svg:not([size]) {
+  color: #f5c46e;
+}
+[data-theme='dark'] .selectedDay {
+  color: var(--ink);
+}
+[data-theme='dark'] .selectedDay span:last-child svg {
+  color: #ffc86b;
+}
+[data-theme='dark'] .reviewGrading .points {
+  color: var(--ink);
+}
+/* In the calendar, brighter blues mean more time, XP or reviews. */
+[data-theme='dark'] .tone0 {
+  background: #373548;
+  color: #d1cee1;
+}
+[data-theme='dark'] .tone1 {
+  background: #254d80;
+  color: #faf8ff;
+}
+[data-theme='dark'] .tone2 {
+  background: #346ba5;
+  color: white;
+}
+[data-theme='dark'] .tone3 {
+  background: #73aff5;
+  color: #142844;
+}
+[data-theme='dark'] .tone4 {
+  background: #bbdeff;
+  color: #10243e;
+}
+[data-theme='dark'] .daySq.today {
+  box-shadow: inset 0 0 0 1.5px #c5a5ff;
+}
+[data-theme='dark'] .daySq:not(.future):hover,
+[data-theme='dark'] .daySq[aria-pressed='true'] {
+  outline-color: #dcbdff;
+}

@@ -3,6 +3,8 @@ import { fromBrowser, isPublic } from './article'
 import { useState, useRef } from 'react'
 import { FileUp, Link2, TextCursorInput, LoaderCircle } from 'lucide-react'
 import { Dialog } from './lumi'
+import { useOrganisation } from './shelf'
+import type { Cloud } from './sync'
 import { post, type Book } from './model'
 async function pdf(file: File, tick: (s: string) => void) {
   const lib = await import('pdfjs-dist/legacy/build/pdf.mjs')
@@ -88,10 +90,16 @@ async function epub(file: File) {
   return list.join('\n\n')
 }
 export default function Importer({
+  cloud,
+  books,
+  folder,
   close,
   done,
 }: {
   close: () => void
+  cloud: Cloud
+  books: Book[]
+  folder: string
   done: (b: Book, s: string) => void
 }) {
   const [tab, set] = useState('File'),
@@ -101,6 +109,7 @@ export default function Importer({
     [title, name] = useState(''),
     [err, error] = useState(''),
     [busy, wait] = useState('')
+  const organisation = useOrganisation(cloud, books, { folder, tags: [] })
   const source = useRef<HTMLInputElement>(null)
   async function read(file: File) {
     if (file.size > 50000000) {
@@ -167,6 +176,7 @@ export default function Importer({
         { body: clean, title: title.trim() || clean.slice(0, 56).split('\n')[0], kind },
         60000,
       )
+      organisation.save(b.id)
       done(b, clean)
     } catch (e) {
       error((e as Error).message)
@@ -274,6 +284,10 @@ export default function Importer({
               onChange={(e) => text(e.target.value)}
             />
           </label>
+          <details className="organiseImport" open={!!cloud.db[`folder:${folder}`] || undefined}>
+            <summary>Folder &amp; tags</summary>
+            {organisation.fields}
+          </details>
           <div className="row spread">
             {tab !== 'Text' && (
               <button
@@ -287,7 +301,11 @@ export default function Importer({
                 Choose another
               </button>
             )}
-            <button className="primary" disabled={!body.trim() || !!busy} onClick={save}>
+            <button
+              className="primary"
+              disabled={!body.trim() || !!busy || organisation.invalid}
+              onClick={save}
+            >
               Save and read
             </button>
           </div>

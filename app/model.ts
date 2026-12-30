@@ -15,7 +15,12 @@ export type Vocab = {
 }
 export type Position = { page: number; at: number; label: string; when: number }
 export type Activity = { seconds: number; reviews: number; reviewTime?: number }
+export type Shelf = { folder: string; tags: string[] }
 export type Store = {
+  [x: `folder:${string}`]: string | undefined
+  [x: `shelf:${string}`]: Shelf | undefined
+  'prefs:libraryOrder'?: string
+  'prefs:theme'?: 'light' | 'dark'
   [x: `xp:${string}`]: Ledger | undefined
   [x: `word:${string}`]: Vocab | undefined
   [x: `book:${string}`]: Book | undefined

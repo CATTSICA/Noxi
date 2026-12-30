@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   BookOpen,
   Library,
+  Sun,
+  Moon,
   Layers,
   ChartNoAxesColumn,
   BookMarked,
@@ -14,12 +16,8 @@ import {
   Check,
   X,
   Search,
-  Bookmark,
-  FileText,
   Clock3,
-  Globe2,
   Trash2,
-  Book,
   Settings2,
   Keyboard,
   ChevronDown,
@@ -38,9 +36,6 @@ import { starter, story, normalize } from './story'
 import {
   levels,
   nums,
-  post,
-  counts,
-  coverage,
   day,
   dayBefore,
   speak,
@@ -68,6 +63,7 @@ import {
 } from './progress'
 
 import Importer from './importer'
+import LibraryPage from './library'
 
 const nav = [
   ['Library', Library],
@@ -92,7 +88,10 @@ function loadText(id: string) {
       delete promises[id]
     }))
 }
-function useText(id: string) {
+export function forgetText(id: string) {
+  delete texts[id]
+}
+export function useText(id: string) {
   const [saved, save] = useState({ id, body: texts[id] || '', error: false })
   const [retry, again] = useState(0)
   useEffect(() => {
@@ -128,6 +127,7 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current!
     el.showModal()
+    el.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
     return () => {
       el.close()
     }
@@ -279,6 +279,16 @@ export default function ReaderApp({ owner }: { owner: string }) {
   const [doc, choose] = useState<{ id: string; pos?: Position; launch: number } | null>(null)
   const [importing, showImport] = useState(false),
     [info, showInfo] = useState(false)
+  const [folder, setFolder] = useState('*')
+  const theme = db['prefs:theme'] || 'light'
+  useEffect(() => {
+    if (!ready) return
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem('lumi-theme', theme)
+    } catch {}
+  }, [ready, theme])
+  const themeAction = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
   const [message, setMessage] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const toast = useCallback((s: string) => {
@@ -422,6 +432,15 @@ export default function ReaderApp({ owner }: { owner: string }) {
               )}
               <span>{status}</span>
             </button>
+            <button
+              className="icon themeButton"
+              aria-label={themeAction}
+              title={themeAction}
+              disabled={!ready}
+              onClick={() => write('prefs:theme', theme === 'dark' ? 'light' : 'dark')}
+            >
+              {theme === 'dark' ? <Sun /> : <Moon />}
+            </button>
             <button className="primary import" disabled={!ready} onClick={shared.add}>
               <Plus />
               Import<span> text</span>
@@ -482,7 +501,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
             <Reader key={book.id + doc.launch} {...shared} body={body} start={doc.pos} />
           )
         ) : screen === 'Library' ? (
-          <LibraryPage {...shared} />
+          <LibraryPage {...shared} folder={folder} setFolder={setFolder} />
         ) : screen === 'Vocabulary' ? (
           <Vocabulary {...shared} />
         ) : screen === 'Flashcards' ? (
@@ -493,6 +512,9 @@ export default function ReaderApp({ owner }: { owner: string }) {
       </main>
       {importing && (
         <Importer
+          cloud={cloud}
+          books={books}
+          folder={screen === 'Library' ? folder : ''}
           close={() => showImport(false)}
           done={(b, body) => {
             texts[b.id] = body
@@ -516,8 +538,8 @@ export default function ReaderApp({ owner }: { owner: string }) {
           </div>
           <h3>Reading on another device</h3>
           <p>
-            Open this site with the same ChatGPT account. Texts, vocabulary, reading position, bookmarks
-            and notes sync online. Wait for “Synced” before switching devices.
+            Open this site with the same ChatGPT account. Your library, folders, tags, theme and study
+            progress sync online. Wait for “Synced” before switching devices.
           </p>
           <button
             className="outline"
@@ -569,138 +591,6 @@ export default function ReaderApp({ owner }: { owner: string }) {
   )
 }
 
-function LibraryPage(p: Shared) {
-  const [q, set] = useState(''),
-    [only, bookmarked] = useState(false),
-    [del, confirm] = useState<Doc | null>(null),
-    [busy, wait] = useState(false),
-    [err, error] = useState('')
-  const {
-    cloud: { db, write },
-    books,
-    words,
-  } = p
-  const known = useMemo(
-    () => new Set(words.filter((w) => w.level === 1).map((w) => normalize(w.text))),
-    [words],
-  )
-  const visible = books
-    .filter((b) => (!only || db[`mark:${b.id}`]) && normalize(b.title).includes(normalize(q)))
-    .sort((a, b) => (db[`pos:${b.id}`]?.when || b.created) - (db[`pos:${a.id}`]?.when || a.created))
-  async function remove() {
-    if (!del) return
-    wait(true)
-    error('')
-    try {
-      await post('books', { remove: del.id })
-      delete texts[del.id]
-      write(`book:${del.id}`, null)
-      if (p.book.id === del.id) {
-        write('current:id', 'cluj')
-      }
-      confirm(null)
-      p.toast('Text removed')
-    } catch {
-      error('Couldn’t remove this text. Please try again.')
-    } finally {
-      wait(false)
-    }
-  }
-  return (
-    <div className="page">
-      <Heading title="My library" sub="See how much you already know before you start reading." />
-      <div className="filters">
-        <SearchBox placeholder="Search texts" value={q} set={set} />
-        <button className={'outline ' + (only ? 'picked' : '')} onClick={() => bookmarked(!only)}>
-          <Bookmark />
-          Bookmarked
-        </button>
-      </div>
-      <div className="library">
-        {visible.map((b) => (
-          <BookCard key={b.id} b={b} p={p} known={known} del={() => confirm(b)} />
-        ))}
-      </div>
-      {!visible.length && (
-        <Empty title={only ? 'No matching bookmarks' : 'No matching texts'}>
-          {only
-            ? 'Use Bookmark in the reader to mark your place.'
-            : 'Try a different title or import a new text.'}
-        </Empty>
-      )}
-      {del && (
-        <Dialog title="Remove text?" close={() => confirm(null)}>
-          <p>
-            “{del.title}” and its notes and bookmark will be deleted from your devices. Saved vocabulary
-            stays in your list.
-          </p>
-          {err && <p className="error">{err}</p>}
-          <div className="row end">
-            <button className="outline" onClick={() => confirm(null)}>
-              Cancel
-            </button>
-            <button className="primary danger" disabled={busy} onClick={remove}>
-              Remove
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </div>
-  )
-}
-function BookCard({ b, p, known, del }: { b: Doc; p: Shared; known: Set<string>; del: () => void }) {
-  const { body, error, retry } = useText(b.id)
-  const f = useMemo(() => counts(body), [body]),
-    c = coverage(f, known),
-    mark = p.cloud.db[`mark:${b.id}`],
-    pos = p.cloud.db[`pos:${b.id}`]
-  const Icon = b.kind === 'Website' ? Globe2 : b.kind === 'PDF' ? FileText : Book
-  return (
-    <article className="bookpanel panel">
-      <button className="bookmain" onClick={() => p.open(b)}>
-        {b.id === 'cluj' ? (
-          <img src="/cluj.webp" alt="" />
-        ) : (
-          <span className={'bookart ' + b.kind}>
-            <Icon size={56} />
-          </span>
-        )}
-        <div>
-          <small>
-            {b.kind} {body && ' · ' + c.total.toLocaleString('en-GB') + ' words'}
-          </small>
-          <h2>{b.title}</h2>
-          <div className="row spread">
-            <strong>{body ? c.percent + '% known' : error ? 'Unavailable' : 'Counting…'}</strong>
-            <small>
-              {body && c.n.toLocaleString('en-GB') + ' of ' + c.total.toLocaleString('en-GB')}
-            </small>
-          </div>
-          <div className="progress">
-            <i style={{ width: c.percent + '%' }} />
-          </div>
-        </div>
-      </button>
-      <div className="row bookactions">
-        <button className="link" onClick={() => (error ? retry() : p.open(b))}>
-          <BookOpen />
-          {error ? 'Retry' : pos ? 'Continue' : 'Read'}
-        </button>
-        {mark && (
-          <button className="link" title={mark.label} onClick={() => p.open(b, mark)}>
-            <Bookmark fill="currentColor" />
-            Bookmark
-          </button>
-        )}
-        {b.id !== 'cluj' && (
-          <button className="icon" onClick={del} title="Remove text" aria-label="Remove text">
-            <Trash2 />
-          </button>
-        )}
-      </div>
-    </article>
-  )
-}
 function Heading({ title, sub }: { title: string; sub: string }) {
   return (
     <div className="heading">
