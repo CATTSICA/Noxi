@@ -2,9 +2,13 @@
 import { WordInfo } from './word-info'
 import { useEncounters } from './encounters'
 import { TranslationTest } from './translation-test'
+import { stopAudio } from './pronunciation'
 import { AudioPrompt } from './audio-prompt'
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
 import {
+  Maximize2,
+  Minimize2,
+  ListTree,
   Bookmark,
   Check,
   ChevronLeft,
@@ -84,12 +88,20 @@ export default function Reader(p: Props) {
   const id = book.id,
     starter = id === 'cluj',
     initial = useRef(p.start || db[`pos:${id}`])
-  const { pages, starts } = useMemo(() => {
+  const { pages, starts, chapters } = useMemo(() => {
     const starts: number[] = []
-    return { pages: splitPages(body, starts), starts }
-  }, [body])
+    const pages = splitPages(body, starts, book.chapters)
+    const pageAt = new Map(starts.map((offset, i) => [offset, i]))
+    const chapters = (book.chapters || []).map((c) => ({ ...c, page: pageAt.get(c.at) ?? 0 }))
+    return { pages, starts, chapters }
+  }, [body, book.chapters])
   const [page, setPage] = useState(Math.min(initial.current?.page || 0, pages.length - 1))
   const current = pages[page] || ''
+  const chapter = chapters.findLast((c) => c.page <= page)
+  const [focus, setFocus] = useState(false)
+  const focusAnchor = useRef<{ at: number; top: number } | null>(null)
+  const enterButton = useRef<HTMLButtonElement>(null)
+  const exitButton = useRef<HTMLButtonElement>(null)
   const { lines, words: tokens, pick } = useMemo(() => parsePage(current), [current])
   const total = useMemo(() => {
     let n = 0
@@ -128,7 +140,7 @@ export default function Reader(p: Props) {
     () => (mark ? bookmarkPercent(pages, mark, total) : ''),
     [pages, mark, total],
   )
-  const canSee = !hidden || shown
+  const canSee = !focus && (!hidden || shown)
   const side = useRef<HTMLDivElement>(null)
   const textArea = useRef<HTMLTextAreaElement>(null)
   const tools = useRef<HTMLDivElement>(null)
@@ -138,7 +150,13 @@ export default function Reader(p: Props) {
   const whole = first && last ? pick(first.start, last.start, true) : null
   const [position, setPosition] = useState(page + 1)
   const [small, mobile] = useState(false)
-  const encounter = useEncounters(p.cloud, page, tokens, bilingual, small && panel)
+  const encounter = useEncounters(
+    p.cloud,
+    page,
+    tokens,
+    focus ? 'focus' : bilingual ? 'parallel' : 'reader',
+    !focus && small && panel,
+  )
   useEffect(() => {
     const media = window.matchMedia('(max-width: 860px)')
     const change = () => mobile(media.matches)
@@ -192,6 +210,31 @@ export default function Reader(p: Props) {
     }
     return tokens.at(-1)?.start || 0
   }, [tokens])
+  function switchFocus() {
+    const at = visibleWord()
+    const anchor = document.querySelector<HTMLElement>('[data-at="' + at + '"]')
+    const top = anchor?.getBoundingClientRect().top || 0
+    focusAnchor.current = { at, top }
+    stopAudio()
+    menu(false)
+    marks(false)
+    begin(null)
+    setFocus(!focus)
+  }
+  useLayoutEffect(() => {
+    const before = focusAnchor.current
+    if (!before) return
+    focusAnchor.current = null
+    const anchor = document.querySelector<HTMLElement>('[data-at="' + before.at + '"]')
+    if (anchor) {
+      // The cover and side panel change the line breaks and height above the text.
+      const y = Math.max(focus ? 72 : 105, Math.min(before.top, window.innerHeight * 0.3))
+      if (before.at === tokens[0]?.start && window.scrollY < 10) window.scrollTo(0, 0)
+      else window.scrollBy(0, anchor.getBoundingClientRect().top - y)
+    }
+    const target = focus ? exitButton : enterButton
+    target.current?.focus({ preventScroll: true })
+  }, [focus, tokens])
   useEffect(() => {
     if (!initial.current) return
     const { at } = initial.current
@@ -362,12 +405,29 @@ export default function Reader(p: Props) {
       select(null)
     }
   }
-  useHotkeys((n) => {
-    if (sel && canSee && !mode && range === null && (!small || panel)) saveLevel(n)
-  }, clear)
+  useHotkeys(
+    (n) => {
+      if (sel && canSee && !mode && range === null && (!small || panel)) saveLevel(n)
+    },
+    focus ? switchFocus : clear,
+  )
+  useEffect(() => {
+    if (!focus) return
+    const turn = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        jumpPage(page + (e.key === 'ArrowRight' ? 1 : -1))
+      }
+    }
+    window.addEventListener('keydown', turn)
+    return () => window.removeEventListener('keydown', turn)
+  }, [focus, page, pages])
   function jumpPage(to: number, where?: Position) {
     if (to < 0 || to >= pages.length) return
+    stopAudio()
     setPage(to)
+    edit(false)
     setPosition(to + 1)
     select(null)
     pop(false)
@@ -387,7 +447,9 @@ export default function Reader(p: Props) {
   }
   function saveMark() {
     const el = first
-      ? document.querySelector<HTMLElement>('[data-at="' + first.start + '"]')?.getBoundingClientRect()
+      ? document
+          .querySelector<HTMLElement>('[data-at="' + first.start + '"]')
+          ?.getBoundingClientRect()
       : null
     const top = tools.current?.closest('.toolbar')?.getBoundingClientRect().bottom || 60
     const at =
@@ -414,6 +476,12 @@ export default function Reader(p: Props) {
     }
   }
   function renderWord(t: Word, linked = false, context = false) {
+    if (focus)
+      return (
+        <span key={t.start} data-at={t.start}>
+          {t.raw}
+        </span>
+      )
     const level = wordLevel(db, t.key)
     const phrase = ranges.get(t.start)
     const selected =
@@ -512,6 +580,16 @@ export default function Reader(p: Props) {
           </button>
         </div>
         <div className="row tools" ref={tools}>
+          <button
+            ref={enterButton}
+            className="tool focusTool"
+            onClick={switchFocus}
+            aria-label="Focus mode"
+            title="Focus mode"
+          >
+            <Maximize2 />
+            <span>Focus</span>
+          </button>
           <div className="relative">
             <button
               aria-label="Reading settings"
@@ -629,7 +707,21 @@ export default function Reader(p: Props) {
           </button>
         </div>
       </div>
-      <div className="readergrid">
+      <div className={'readergrid' + (focus ? ' focusReader' : '')}>
+        {focus && (
+          <div className="exitStrip">
+            <button
+              ref={exitButton}
+              className="tool exitFocus"
+              onClick={switchFocus}
+              title="Exit focus mode (Esc)"
+              aria-keyshortcuts="Escape"
+            >
+              <Minimize2 />
+              Exit focus
+            </button>
+          </div>
+        )}
         <article className="paper panel">
           {starter && (
             <img className="cover" src="/cluj.webp" alt="The rooftops of Cluj in the morning sun" />
@@ -638,10 +730,31 @@ export default function Reader(p: Props) {
             <div className="row spread titleline">
               <div className="readerBookHeading">
                 {book.cover && <img src={coverSrc(book)} alt="Book cover" />}
-                <h1 lang="ro">{book.title}</h1>
+                <div>
+                  <h1 lang="ro">{book.title}</h1>
+                  {book.author && <p className="readerAuthor">{book.author}</p>}
+                </div>
               </div>
               <AudioPrompt key={page} text={current} variant="page" />
             </div>
+            {chapter && (
+              <label className="chapterSelect readerChapters">
+                <ListTree size={18} />
+                <select
+                  aria-label="Chapters"
+                  value={chapter.page}
+                  onChange={(e) => jumpPage(+e.target.value)}
+                >
+                  {chapters.map((c, i) => (
+                    <option key={i} value={c.page}>
+                      {'  '.repeat(c.depth)}
+                      {i + 1}. {c.title}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={17} />
+              </label>
+            )}
             {book.description && (
               <details className="readerDescription">
                 <summary>About this text</summary>
@@ -656,8 +769,17 @@ export default function Reader(p: Props) {
               </div>
               <div className="row studyActions">
                 <BilingualToggle on={bilingual} toggle={() => dual(!bilingual)} starter={starter} />
-                <TranslationTest key={page} page={page} lines={lines} current={current}
-                  at={sel?.start ?? spot ?? 0} db={db} id={id} body={body} offset={starts[page]} />
+                <TranslationTest
+                  key={page}
+                  page={page}
+                  lines={lines}
+                  current={current}
+                  at={sel?.start ?? spot ?? 0}
+                  db={db}
+                  id={id}
+                  body={body}
+                  offset={starts[page]}
+                />
               </div>
             </div>
             <div
@@ -665,7 +787,11 @@ export default function Reader(p: Props) {
               lang="ro"
               style={{ fontSize: size / 16 + 'rem' }}
             >
-              {bilingual ? (
+              {chapter?.page === page &&
+                normalize(current.split('\n', 1)[0]) !== normalize(chapter.title) && (
+                  <h2 className="chapterHeading">{chapter.title}</h2>
+                )}
+              {bilingual && !focus ? (
                 <Parallel
                   key={page}
                   lines={lines}
@@ -685,10 +811,33 @@ export default function Reader(p: Props) {
                   hidden={!canSee}
                 />
               ) : (
-                lines.map((line) => <p key={line.start}>{renderLine(line)}</p>)
+                lines.map((line, i) => (
+                  <p
+                    key={line.start}
+                    className={
+                      i === 0 &&
+                      chapter?.page === page &&
+                      normalize(current.slice(line.start, line.end)) === normalize(chapter.title)
+                        ? 'chapterHeading'
+                        : undefined
+                    }
+                  >
+                    {renderLine(line)}
+                  </p>
+                ))
               )}
             </div>
-            {pages.length > 1 && (
+            {focus && pages.length > 1 && (
+              <div className="focusPages row spread">
+                <button disabled={!page} onClick={() => jumpPage(page - 1)}>
+                  Previous page
+                </button>
+                <button disabled={page === pages.length - 1} onClick={() => jumpPage(page + 1)}>
+                  Next page
+                </button>
+              </div>
+            )}
+            {!focus && pages.length > 1 && (
               <div className="pagination row spread">
                 <button className="outline" disabled={!page} onClick={() => jumpPage(page - 1)}>
                   Previous
@@ -732,7 +881,9 @@ export default function Reader(p: Props) {
           </div>
         )}
         <aside
-          className={'side ' + (panel && range === null ? 'open' : '') + (notes ? ' withnotes' : '')}
+          className={
+            'side ' + (panel && range === null ? 'open' : '') + (notes ? ' withnotes' : '')
+          }
           ref={side}
         >
           {notes && (
@@ -871,7 +1022,14 @@ export default function Reader(p: Props) {
                       </button>
                     </div>
                   )}
-                  {canSee && !mode && <WordInfo text={sel.q} counts={p.encounters} context={sel.context} english={label} />}
+                  {canSee && !mode && (
+                    <WordInfo
+                      text={sel.q}
+                      counts={p.encounters}
+                      context={sel.context}
+                      english={label}
+                    />
+                  )}
                   <div className="selectiontools row">
                     <button
                       className="link"
@@ -941,8 +1099,8 @@ export default function Reader(p: Props) {
                   Reading tip
                 </h3>
                 <p>
-                  Word ratings apply across all texts. Drag to select a phrase or tap a word and choose{' '}
-                  <b>Phrase</b>.
+                  Word ratings apply across all texts. Drag to select a phrase or tap a word and
+                  choose <b>Phrase</b>.
                 </p>
               </div>
               <img src="/pisica.webp" alt="" />

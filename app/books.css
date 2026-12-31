@@ -233,3 +233,159 @@
     display: none;
   }
 }
+
+.bookAuthor,
+.readerAuthor {
+  color: var(--muted);
+  font-size: 0.96rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.bookAuthor {
+  margin-bottom: 12px;
+}
+.readerAuthor {
+  margin-top: 5px;
+}
+.readerBookHeading > div {
+  min-width: 0;
+}
+.chapterSelect {
+  display: block;
+  min-width: 0;
+  position: relative;
+}
+.chapterSelect select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  appearance: none;
+  padding: 10px 38px 10px 12px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--surface, white);
+  text-overflow: ellipsis;
+  border-radius: 10px;
+}
+.chapterSelect svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--deep);
+}
+.readerChapters {
+  margin-top: 16px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.readerChapters select {
+  padding-left: 42px;
+}
+.readerChapters svg:first-child {
+  left: 13px;
+}
+.prose .chapterHeading {
+  font-size: 1.18em;
+  font-weight: 650;
+  line-height: 1.45;
+  margin-bottom: 0.95em;
+}
+
+/* Retain the reader's existing state, including unsent translation drafts. */
+body:has(.focusReader) :is(.top, .toolbar, .toast, main > .alert),
+.focusReader > :is(.side, .rangebar),
+.focusReader .paper > .cover,
+.focusReader .textbody > :not(.prose, .focusPages) {
+  display: none;
+}
+main.shell:has(.focusReader) {
+  padding: 0;
+  width: 100%;
+}
+.readergrid.focusReader {
+  display: block;
+}
+.focusReader .paper.panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.focusReader .textbody {
+  width: min(100%, 754px);
+  margin: 0 auto;
+  padding: max(76px, 8vh) clamp(22px, 5vw, 46px) max(72px, 10vh);
+}
+.focusReader .prose {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  line-height: 1.92;
+}
+.focusPages {
+  margin-top: 2rem;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+.focusPages button {
+  min-height: 44px;
+}
+.exitStrip {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
+  pointer-events: none;
+  display: flex;
+  justify-content: flex-end;
+}
+.exitStrip .exitFocus {
+  pointer-events: auto;
+  font-size: 0.9rem;
+  border-radius: 22px;
+  color: var(--muted);
+}
+.exitStrip .exitFocus:hover {
+  color: var(--deep);
+}
+@media (max-width: 1080px) {
+  .exitStrip {
+    width: 100%;
+    background: linear-gradient(var(--bg) 80%, transparent);
+  }
+  .focusReader .textbody {
+    padding-top: calc(76px + env(safe-area-inset-top));
+  }
+}
+@media (max-width: 780px) {
+  .tools .focusTool span {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  .toolbar .xpLink span {
+    display: none;
+  }
+  .toolbar .tools {
+    gap: 5px;
+  }
+  .toolbar .tools .tool {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 400px) {
+  .toolbar .xpLink {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .toolbar .tools .tool {
+    padding-inline: 6px;
+  }
+}

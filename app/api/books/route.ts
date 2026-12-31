@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { identity, json, fail, upsert } from '../common'
-import type { Book } from '../../model'
+import { validChapters, type Book, type Chapter } from '../../model'
 const validId = (id: string) => /^[a-f0-9-]{36}$/.test(id)
 function objectKey(owner: string, id: string, cover?: string) {
   return 'library/' + encodeURIComponent(owner) + '/' + id + (cover ? '.' + cover + '.jpg' : '.txt')
@@ -44,6 +44,8 @@ export async function POST(req: Request) {
     remove,
     editId,
     description = '',
+    author,
+    chapters,
     photo,
     version,
   } = (await req.json()) as {
@@ -53,6 +55,8 @@ export async function POST(req: Request) {
     remove?: string
     editId?: string
     description?: string
+    author?: string
+    chapters?: Chapter[]
     photo?: string | null
     version?: number
   }
@@ -80,10 +84,11 @@ export async function POST(req: Request) {
   if (
     typeof title !== 'string' ||
     !title.trim() ||
+    (author !== undefined && (typeof author !== 'string' || author.length > 500)) ||
     typeof description !== 'string' ||
     description.length > 3000
   )
-    return fail('Check the title and description.', 400)
+    return fail('Check the title, author and description.', 400)
   if (
     !editId &&
     (typeof body !== 'string' ||
@@ -97,6 +102,14 @@ export async function POST(req: Request) {
     title: title.trim().slice(0, 200),
     description: description.trim(),
     updated: stamp,
+  }
+  if (author !== undefined) book.author = author.trim()
+  if (!editId && chapters !== undefined) {
+    if (kind !== 'EPUB' || !validChapters(chapters, body.length))
+      return fail('Invalid chapter list. Please reimport this EPUB.', 400)
+    book.chapters = chapters.map(({ title, at, depth }) => ({ title, at, depth }))
+    if (new TextEncoder().encode(JSON.stringify(book)).length > 1500000)
+      return fail('This table of contents is too large to save.', 422)
   }
   let added: string | undefined
   if (photo === null) delete book.cover

@@ -1,12 +1,13 @@
 'use client'
 import { fromBrowser, isPublic } from './article'
 import { useState, useRef } from 'react'
-import { FileUp, Link2, TextCursorInput, LoaderCircle } from 'lucide-react'
+import { ChevronDown, FileUp, Link2, TextCursorInput, LoaderCircle } from 'lucide-react'
 import { Dialog } from './lumi'
 import { useBookDetails } from './book-details'
 import { useOrganisation } from './shelf'
 import type { Cloud } from './sync'
 import { post, type Book } from './model'
+import { assemble, readEpub, type Section } from './epub'
 async function pdf(file: File, tick: (s: string) => void) {
   const lib = await import('pdfjs-dist/legacy/build/pdf.mjs')
   lib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
@@ -56,40 +57,6 @@ async function pdf(file: File, tick: (s: string) => void) {
     throw Error('This PDF has no selectable text. Use a PDF with a text layer, or paste its text.')
   return pages.join('\n\n')
 }
-async function epub(file: File) {
-  const { unzipSync, strFromU8 } = await import('fflate')
-  let size = 0
-  const files = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-    filter: (f) => {
-      if (!/\.(?:xml|opf|x?html?|xht)$/i.test(f.name)) return false
-      size += f.originalSize
-      if (size > 24000000) throw Error('This EPUB is too large. Import one chapter as text.')
-      return true
-    },
-  })
-  const xml = (s: string) => new DOMParser().parseFromString(strFromU8(files[s]), 'application/xml')
-  const path = xml('META-INF/container.xml').querySelector('rootfile')!.getAttribute('full-path')!
-  const manifest = xml(path),
-    parts = Array.from(manifest.querySelectorAll('item'))
-  const order = Array.from(manifest.querySelectorAll('itemref')).map((r) =>
-    parts.find((p) => p.id === r.getAttribute('idref'))?.getAttribute('href'),
-  )
-  const list: string[] = []
-  for (const href of order) {
-    if (!href) continue
-    const key = decodeURIComponent(new URL(href, 'https://book.invalid/' + path).pathname.slice(1))
-    if (!files[key]) continue
-    const doc = xml(key)
-    const block = Array.from(doc.querySelectorAll('p,h1,h2,h3,li,blockquote'))
-      .filter((el) => !el.querySelector('p'))
-      .map((el) => el.textContent?.trim())
-      .filter(Boolean)
-    list.push(block.join('\n\n') || doc.querySelector('body')?.textContent?.trim() || '')
-  }
-  if (!list.join('').trim())
-    throw Error('Couldn’t read this EPUB. Use a DRM-free book or paste the text.')
-  return list.join('\n\n')
-}
 export default function Importer({
   cloud,
   books,
@@ -109,7 +76,18 @@ export default function Importer({
     [body, text] = useState(''),
     [err, error] = useState(''),
     [busy, wait] = useState('')
+  const [sections, setSections] = useState<Section[]>([])
+  const [chapter, chooseChapter] = useState(0)
+  const hasContent = !!body || sections.length > 0
   const details = useBookDetails()
+  function reset() {
+    text('')
+    setSections([])
+    chooseChapter(0)
+    details.reset()
+    error('')
+    type('Text')
+  }
   const { name, title } = details
   const organisation = useOrganisation(cloud, books, { folder, tags: [] })
   const source = useRef<HTMLInputElement>(null)
@@ -122,11 +100,18 @@ export default function Importer({
     wait('Reading file…')
     try {
       const ext = file.name.split('.').pop()?.toLowerCase()
-      if (!ext || !['epub', 'pdf', 'txt'].includes(ext)) throw Error('Choose a PDF, EPUB or TXT file.')
-      const value =
-        ext === 'pdf' ? await pdf(file, wait) : ext === 'epub' ? await epub(file) : await file.text()
-      name(file.name.replace(/\.[^.]+$/, ''))
-      text(value)
+      if (!ext || !['epub', 'pdf', 'txt'].includes(ext))
+        throw Error('Choose a PDF, EPUB or TXT file.')
+      const fallback = file.name.replace(/\.[^.]+$/, '').slice(0, 200)
+      if (ext === 'epub') {
+        const data = readEpub(new Uint8Array(await file.arrayBuffer()))
+        await details.loadEpub({ ...data, title: data.title || fallback })
+        setSections(data.sections)
+      } else {
+        const value = ext === 'pdf' ? await pdf(file, wait) : await file.text()
+        name(fallback)
+        text(value)
+      }
       type(ext === 'txt' ? 'Text' : ext.toUpperCase())
     } catch (e) {
       error('Couldn’t open this file. ' + (e as Error).message)
@@ -139,7 +124,9 @@ export default function Importer({
     wait('Getting article…')
     error('')
     try {
-      const address = new URL(/^https?:\/\//i.test(url.trim()) ? url.trim() : 'https://' + url.trim())
+      const address = new URL(
+        /^https?:\/\//i.test(url.trim()) ? url.trim() : 'https://' + url.trim(),
+      )
       if (!isPublic(address)) throw Error('Use a public article URL starting with https://')
       const r = await post<{ title: string; body: string }>('web', { url: address.href }).catch(
         async (e) => {
@@ -160,11 +147,14 @@ export default function Importer({
     }
   }
   async function save() {
-    const clean = body
-      .replace(/\r\n?/g, '\n')
-      .replace(/\n\s*\n/g, '\n\n')
-      .replace(/\u0000/g, '')
-      .trim()
+    const epub = sections.length ? assemble(sections) : undefined
+    const clean =
+      epub?.body ??
+      body
+        .replace(/\r\n?/g, '\n')
+        .replace(/\n\s*\n/g, '\n\n')
+        .replace(/\u0000/g, '')
+        .trim()
     if (!/[\p{L}]/u.test(clean)) return error('Add some readable text first.')
     if (clean.length > 4000000)
       return error(
@@ -175,7 +165,13 @@ export default function Importer({
     try {
       const b = await post<Book>(
         'books',
-        { ...details.data, body: clean, title: title.trim() || clean.slice(0, 56).split('\n')[0], kind },
+        {
+          ...details.data,
+          body: clean,
+          chapters: epub?.chapters,
+          title: title.trim() || clean.slice(0, 56).split('\n')[0],
+          kind,
+        },
         60000,
       )
       organisation.save(b.id)
@@ -208,10 +204,7 @@ export default function Importer({
             onClick={() => {
               if (tab === v) return
               set(v)
-              text('')
-              details.reset()
-              error('')
-              type('Text')
+              reset()
             }}
           >
             <Icon />
@@ -219,7 +212,7 @@ export default function Importer({
           </button>
         ))}
       </div>
-      {tab === 'File' && !body && (
+      {tab === 'File' && !hasContent && (
         <>
           <input
             hidden
@@ -239,7 +232,7 @@ export default function Importer({
             onClick={() => source.current?.click()}
           >
             <FileUp size={34} />
-            Choose a file<small>Text-based PDF, EPUB or TXT · Up to 50 MB</small>
+            Choose a file<small>Text-based PDF, DRM-free EPUB or TXT · Up to 50 MB</small>
           </button>
         </>
       )}
@@ -265,19 +258,47 @@ export default function Importer({
           </small>
         </>
       )}
-      {(tab === 'Text' || body) && (
+      {(tab === 'Text' || hasContent) && (
         <>
           <fieldset className="bookEditor" disabled={!!busy}>
             {details.fields}
           </fieldset>
+          {!!sections.length && (
+            <label className="field">
+              Chapters ({sections.length})
+              <span className="chapterSelect">
+                <select
+                  value={chapter}
+                  disabled={!!busy}
+                  aria-label="Preview chapter"
+                  onChange={(e) => chooseChapter(Number(e.target.value))}
+                >
+                  {sections.map((s, i) => (
+                    <option key={i} value={i}>
+                      {'  '.repeat(s.depth)}
+                      {i + 1}. {s.title}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={17} />
+              </span>
+            </label>
+          )}
           <label className="field">
-            Romanian text
+            {sections.length ? 'Chapter text' : 'Romanian text'}
             <textarea
               lang="ro"
               rows={tab === 'Text' ? 6 : 4}
               placeholder="Paste or type Romanian here…"
-              value={body}
-              onChange={(e) => text(e.target.value)}
+              key={chapter}
+              value={sections[chapter]?.text ?? body}
+              disabled={!!busy}
+              onChange={(e) => {
+                const value = e.target.value
+                if (!sections.length) text(value)
+                else
+                  setSections(sections.map((s, i) => (i === chapter ? { ...s, text: value } : s)))
+              }}
             />
           </label>
           <details className="organiseImport" open={!!cloud.db[`folder:${folder}`] || undefined}>
@@ -286,20 +307,18 @@ export default function Importer({
           </details>
           <div className="row spread">
             {tab !== 'Text' && (
-              <button
-                className="link"
-                disabled={!!busy || details.preparing}
-                onClick={() => {
-                  text('')
-                  details.reset()
-                }}
-              >
+              <button className="link" disabled={!!busy || details.preparing} onClick={reset}>
                 Choose another
               </button>
             )}
             <button
               className="primary"
-              disabled={!body.trim() || !!busy || details.preparing || organisation.invalid}
+              disabled={
+                (!body.trim() && !sections.some((s) => s.text.trim())) ||
+                !!busy ||
+                details.preparing ||
+                organisation.invalid
+              }
               onClick={save}
             >
               Save and read
@@ -319,7 +338,7 @@ export default function Importer({
         </div>
       )}
       <small>
-        Lumi saves the extracted text, book details and optional cover photo. Untranslated selections go
+        Lumi saves the text, book details, cover and available chapters. Untranslated selections go
         to MyMemory when you translate.
       </small>
     </Dialog>

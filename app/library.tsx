@@ -249,7 +249,7 @@ export default function LibraryPage(p: LibraryProps) {
         (!kind || kind === source(b)) &&
         (!activeTag || item.tags.some((t) => keyFor(t) === activeTag)) &&
         (!only || db[`mark:${b.id}`]) &&
-        (!q || [b.title, ...item.tags].some((t) => keyFor(t).includes(keyFor(q))))
+        (!q || [b.title, b.author || '', ...item.tags].some((t) => keyFor(t).includes(keyFor(q))))
       )
     })
     .sort((a, b) => {
@@ -306,7 +306,7 @@ export default function LibraryPage(p: LibraryProps) {
         )}
       </div>
       <div className="libraryFilters">
-        <SearchBox value={q} set={set} placeholder="Search titles and tags" />
+        <SearchBox value={q} set={set} placeholder="Search titles, authors and tags" />
         <label className={'dropdown' + (kind ? ' picked' : '')}>
           <select aria-label="Filter by source" value={kind} onChange={(e) => pick(e.target.value)}>
             <option value="">All sources</option>
@@ -415,8 +415,8 @@ export default function LibraryPage(p: LibraryProps) {
       {del && (
         <Dialog title="Remove text?" close={() => confirm(null)}>
           <p>
-            “{del.title}” and its notes and bookmark will be deleted from your devices. Saved vocabulary
-            stays in your list.
+            “{del.title}” and its notes and bookmark will be deleted from your devices. Saved
+            vocabulary stays in your list.
           </p>
           {err && <p className="error">{err}</p>}
           <div className="row end">
@@ -459,8 +459,9 @@ function BookCard({
     mark = p.cloud.db[`mark:${b.id}`],
     pos = p.cloud.db[`pos:${b.id}`]
   const progress = useMemo(
-    () => (body && mark ? bookmarkPercent(splitPages(body), mark, c.total) : ''),
-    [body, mark, c.total],
+    () =>
+      body && mark ? bookmarkPercent(splitPages(body, undefined, b.chapters), mark, c.total) : '',
+    [body, mark, c.total, b.chapters],
   )
   const Icon = b.kind === 'Website' ? Globe2 : b.kind === 'PDF' ? FileText : Book
   return (
@@ -479,9 +480,14 @@ function BookCard({
         )}
         <div>
           <small>
-            {b.kind} {body && ' · ' + c.total.toLocaleString('en-GB') + ' words'}
+            {b.kind}{' '}
+            {b.chapters?.length
+              ? ' · ' + b.chapters.length + (b.chapters.length === 1 ? ' chapter' : ' chapters')
+              : ''}{' '}
+            {body && ' · ' + c.total.toLocaleString('en-GB') + ' words'}
           </small>
-          <h2 className={b.description ? 'withDescription' : ''}>{b.title}</h2>
+          <h2 className={b.description || b.author ? 'withDescription' : ''}>{b.title}</h2>
+          {b.author && <span className="bookAuthor">{b.author}</span>}
           {b.description && <span className="bookSummary">{b.description}</span>}
           <div className="row spread">
             <strong>{body ? c.percent + '% known' : error ? 'Unavailable' : 'Counting…'}</strong>

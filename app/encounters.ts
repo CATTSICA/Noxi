@@ -20,7 +20,7 @@ export function useEncounters(
   { write, cache }: Cloud,
   page: number,
   tokens: Word[],
-  bilingual: boolean,
+  layout: 'reader' | 'parallel' | 'focus',
   covered: boolean,
 ) {
   const bucket = useRef('')
@@ -105,7 +105,7 @@ export function useEncounters(
       document.removeEventListener('visibilitychange', observe)
       document.removeEventListener('close', observe, true)
     }
-  }, [page, tokens, bilingual, covered, record])
+  }, [page, tokens, layout, covered, record])
 
   // An immediate tap is an encounter even before the visibility delay elapses.
   return (from: number, to: number) => {

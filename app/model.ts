@@ -1,10 +1,13 @@
 import type { Ledger } from './progress'
 import { normalize, gloss } from './story'
+export type Chapter = { title: string; at: number; depth: number }
 export type Book = {
   id: string
   title: string
   kind: string
   created: number
+  author?: string
+  chapters?: Chapter[]
   description?: string
   cover?: string
   updated?: number
@@ -80,12 +83,15 @@ export const regex = /[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)*/gu
 export type Word = { raw: string; key: string; start: number; end: number; s: number }
 export type Line = { start: number; end: number; words: Word[] }
 export type Selection = { start: number; end: number; q: string; context: string }
-export function splitPages(body: string, starts?: number[]) {
+export function splitPages(body: string, starts?: number[], chapters?: Chapter[]) {
   const pages: string[] = []
-  let offset = 0
+  let offset = 0,
+    index = 0
   while (offset < body.length) {
-    let limit = offset + 2800
-    if (limit < body.length) {
+    while (chapters?.[index] && chapters[index].at <= offset) index++
+    const end = chapters?.[index]?.at ?? body.length
+    let limit = Math.min(offset + 2800, end)
+    if (limit < end) {
       const part = body.slice(offset, limit)
       let stop = part.lastIndexOf('\n')
       if (stop < 1400)
@@ -102,6 +108,26 @@ export function splitPages(body: string, starts?: number[]) {
   }
   return pages
 }
+export function validChapters(chapters: unknown, length: number): chapters is Chapter[] {
+  return (
+    Array.isArray(chapters) &&
+    chapters.length <= 5000 &&
+    chapters.every(
+      (c, i) =>
+        c &&
+        typeof c.title === 'string' &&
+        c.title.trim() &&
+        c.title.length <= 300 &&
+        Number.isInteger(c.at) &&
+        c.at < length &&
+        (i === 0 ? c.at === 0 : c.at > chapters[i - 1].at) &&
+        Number.isInteger(c.depth) &&
+        c.depth >= 0 &&
+        c.depth <= 20,
+    )
+  )
+}
+
 // Position.at is a character offset within a reader page. Count complete
 // words before that point so bookmarks survive font and layout changes.
 export function bookmarkPercent(pages: string[], pos: Position, total: number) {
@@ -129,7 +155,10 @@ export function parsePage(p: string) {
     for (const s of m[0].matchAll(/[^.!?…]+(?:[.!?…]+[”»"’]*)?/gu)) {
       const from = start + s.index!
       const index =
-        spans.push({ start: from + s[0].length - s[0].trimStart().length, end: from + s[0].length }) - 1
+        spans.push({
+          start: from + s[0].length - s[0].trimStart().length,
+          end: from + s[0].length,
+        }) - 1
       for (const w of s[0].matchAll(regex)) {
         const o = {
           raw: w[0],
@@ -236,8 +265,10 @@ async function ask(q: string, reverse = false) {
     } catch (e) {
       if ((e as Error).message === 'Daily limit reached') throw e
     }
-    if (!answer) answer = (await post<{ answer: string }>('translate', { q, reverse }, 12000)).answer
-    if (!answer || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(answer)) throw new Error('Unavailable')
+    if (!answer)
+      answer = (await post<{ answer: string }>('translate', { q, reverse }, 12000)).answer
+    if (!answer || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(answer))
+      throw new Error('Unavailable')
     answer = answer
       .replace(/&quot;/g, '"')
       .replace(/&#0?39;|&apos;/g, "'")

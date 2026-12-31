@@ -5,13 +5,16 @@ import type { Book } from './model'
 
 export function coverSrc(book: Book) {
   return (
-    '/api/books?id=' + encodeURIComponent(book.id) + '&cover=' + encodeURIComponent(book.cover || '')
+    '/api/books?id=' +
+    encodeURIComponent(book.id) +
+    '&cover=' +
+    encodeURIComponent(book.cover || '')
   )
 }
 // Only the resized, re-encoded preview is uploaded. Do not retain camera metadata.
-async function prepareCover(file: File) {
+async function prepareCover(file: File, embedded = false) {
   if (file.size > 30000000) throw Error('Choose a cover photo under 30 MB.')
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml')
+  if (!file.type.startsWith('image/') || (!embedded && file.type === 'image/svg+xml'))
     throw Error('Choose a photo such as a JPEG, PNG or WebP.')
   const src = URL.createObjectURL(file)
   try {
@@ -39,6 +42,7 @@ async function prepareCover(file: File) {
 }
 export function useBookDetails(book?: Book) {
   const [title, name] = useState(book?.title || '')
+  const [author, setAuthor] = useState(book?.author || '')
   const [description, describe] = useState(book?.description || '')
   const [photo, change] = useState<string | null | undefined>()
   const [preparing, wait] = useState(false)
@@ -47,15 +51,16 @@ export function useBookDetails(book?: Book) {
   const preview = photo === undefined && book?.cover ? coverSrc(book) : photo
   function reset() {
     name('')
+    setAuthor('')
     describe('')
     change(undefined)
     fail('')
   }
-  async function pick(file: File) {
+  async function pick(file: File, embedded = false) {
     wait(true)
     fail('')
     try {
-      change(await prepareCover(file))
+      change(await prepareCover(file, embedded))
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -71,6 +76,15 @@ export function useBookDetails(book?: Book) {
           value={title}
           placeholder="Give this text a title"
           onChange={(e) => name(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        Author
+        <input
+          maxLength={500}
+          value={author}
+          placeholder="Author (optional)"
+          onChange={(e) => setAuthor(e.target.value)}
         />
       </label>
       <div className="coverField">
@@ -146,13 +160,21 @@ export function useBookDetails(book?: Book) {
     title,
     name,
     reset,
+    async loadEpub(data: { title: string; author: string; description: string; cover?: File }) {
+      reset()
+      name(data.title)
+      setAuthor(data.author)
+      describe(data.description)
+      if (data.cover) await pick(data.cover, true)
+    },
     preparing,
     fields,
     changed:
       !!book &&
       (title.trim() !== book.title ||
+        author.trim() !== (book.author || '') ||
         description.trim() !== (book.description || '') ||
         photo !== undefined),
-    data: { title: title.trim(), description: description.trim(), photo },
+    data: { title: title.trim(), author: author.trim(), description: description.trim(), photo },
   }
 }
