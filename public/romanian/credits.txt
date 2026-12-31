@@ -1,7 +1,7 @@
-Romanian pronunciation in Lumi
+Romanian pronunciation in Noxi
 
 Original, unmodified recordings from Lingua Libre via Wikimedia Commons.
-Each recording links to its file and speaker in Lumi. The slower control changes
+Each recording links to its file and speaker in Noxi. The slower control changes
 the playback speed only. Attribution-ShareAlike 4.0 International
 https://creativecommons.org/licenses/by-sa/4.0/
 The adapted Romanian filename index (recordings.json) uses the English Wiktionary

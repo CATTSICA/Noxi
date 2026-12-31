@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Download, FileSpreadsheet, Layers } from 'lucide-react'
 import { day, levels, type Book, type Vocab } from './model'
-import { Dialog } from './lumi'
+import { Dialog } from './noxi'
 
 function csvCell(value: string | number) {
   const raw = String(value)
@@ -55,7 +55,7 @@ export function ExportWords({ words, books }: { words: Vocab[]; books: Book[] })
         type: (simple ? 'text/tab-separated-values' : 'text/csv') + ';charset=utf-8',
       }),
     )
-    a.download = 'Lumi-vocabulary-' + day() + (simple ? '.tsv' : '.csv')
+    a.download = 'Noxi-vocabulary-' + day() + (simple ? '.tsv' : '.csv')
     document.body.appendChild(a)
     a.click()
     a.remove()

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Languages, Columns2, Rows2, RotateCcw, LoaderCircle } from 'lucide-react'
 import { cached, translate, type Line, type Word, type Store } from './model'
 import { normalize } from './story'
-import { Dialog } from './lumi'
+import { Dialog } from './noxi'
 import { useEnglishLookup } from './english-lookup'
 
 // Keep original offsets so that the reader’s word selections and bookmarks never change.
@@ -52,12 +52,12 @@ export function BilingualToggle({
       {confirm && (
         <Dialog title="Read in two languages" close={() => ask(false)}>
           <p>
-            Romanian and English will appear together. Lumi uses saved meanings and its glossary first,
+            Romanian and English will appear together. Noxi uses saved meanings and its glossary first,
             then sends untranslated passages on each page you open to MyMemory. English selections may
             also go there to find a Romanian match.
           </p>
           <p>
-            MyMemory has a daily limit. Lumi keeps translations in this browser so you can reread them.
+            MyMemory has a daily limit. Noxi keeps translations in this browser so you can reread them.
           </p>
           <div className="row end">
             <button className="outline" onClick={() => ask(false)}>

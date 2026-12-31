@@ -4,6 +4,7 @@ import { AudioPrompt } from './audio-prompt'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BookOpen,
+  EyeOff,
   Library,
   Sun,
   Moon,
@@ -39,6 +40,8 @@ import {
   nums,
   day,
   dayBefore,
+  activeWords,
+  ignoredWords,
   cached,
   translate,
   type Book as Doc,
@@ -156,16 +159,6 @@ export function Dialog({
     </dialog>
   )
 }
-function Logo() {
-  return (
-    <svg viewBox="0 0 46 44" width="43" height="43" fill="none" aria-hidden="true">
-      <path d="M2 14q10 0 19 9v17Q14 34 2 34Z" fill="#8061d8" />
-      <path d="M44 14q-10 0-19 9v17q9-6 19-6Z" fill="#6341bd" />
-      <path d="M6 7q9 2 15 13Q12 12 6 12ZM40 7q-9 2-15 13 9-8 15-8Z" fill="#ab91ed" />
-      <path fill="#f3a650" d="M23 0Q24 8 31 9Q24 10 23 17Q21 10 15 9Q21 8 23 0Z" />
-    </svg>
-  )
-}
 export function Flag() {
   return <span className="flag" role="img" aria-label="Romanian flag" />
 }
@@ -240,7 +233,7 @@ export function Empty({
 }) {
   return (
     <div className="empty panel">
-      <img src="/pisica.webp" alt="" />
+      <img src="/nox-reading.svg" alt="" />
       <h2>{title}</h2>
       <p>{children}</p>
       {action}
@@ -264,6 +257,8 @@ export function useHotkeys(choose: (n: number) => void, esc?: () => void) {
   }, [choose, esc])
 }
 export type Shared = {
+  ignored: Map<string, string>
+  setIgnored: (text: string, value: boolean) => void
   encounters: Map<string, number>
   cloud: Cloud
   book: Doc
@@ -312,13 +307,14 @@ export default function ReaderApp({ owner }: { owner: string }) {
     ],
     [db],
   )
-  const words = useMemo(
-    () =>
-      Object.entries(db)
-        .filter(([k]) => k.startsWith('word:'))
-        .map(([, v]) => v as Vocab),
-    [db],
-  )
+  const words = useMemo(() => activeWords(db), [db])
+  const ignored = useMemo(() => ignoredWords(db), [db])
+  function setIgnored(text: string, value: boolean) {
+    const key = normalize(text)
+    if (!key) return
+    write(`ignored:${key}`, value ? text : null)
+    toast(value ? 'Ignored across all books. Restore in Vocabulary.' : 'Restored across all books.')
+  }
   const book = books.find((b) => b.id === (doc?.id || db['current:id'])) || starter
   const { body, error, retry } = useText(book.id)
   useEffect(() => {
@@ -348,11 +344,12 @@ export default function ReaderApp({ owner }: { owner: string }) {
   }
   const session = useRef('')
   const track = useCallback<Track>(
-    (seconds, reviews, reviewTime = 0, date = day()) => {
+    (seconds, reviews, reviewTime = 0, date = day(), word) => {
       if (!session.current) session.current = crypto.randomUUID()
-      const k = `activity:${date}:${session.current}` as const
+      const k = `activity:${date}:${session.current}${word ? ':' + word : ''}` as const
       const prior = cloud.cache.current[k]
       write(k, {
+        word,
         seconds: (prior?.seconds || 0) + seconds,
         reviews: (prior?.reviews || 0) + reviews,
         reviewTime: (prior?.reviewTime || 0) + reviewTime,
@@ -363,13 +360,15 @@ export default function ReaderApp({ owner }: { owner: string }) {
   const progress = useMemo(() => statsFor(db), [db])
   function rate(item: Vocab, review = false) {
     const key = normalize(item.text)
+    if (cloud.cache.current[`ignored:${key}`]) return 0
     const previous = cloud.cache.current[`word:${key}`]
     const now = Date.now()
     const value =
       review && previous
         ? gradeCard({ ...previous, en: item.en || previous.en }, item.level, now)
         : manualRating(item, previous, now)
-    const prior = cloud.cache.current[`xp:${key}`] || (previous ? legacyCredit(previous) : undefined)
+    const prior =
+      cloud.cache.current[`xp:${key}`] || (previous ? legacyCredit(previous) : undefined)
     const due = review && previous && previous.due <= now ? previous.due : null
     const { ledger, earned } = award(prior, value.level, due, now)
     write(`word:${key}`, value)
@@ -382,6 +381,8 @@ export default function ReaderApp({ owner }: { owner: string }) {
   }
   const encounters = useMemo(() => encounterCounts(db), [db])
   const shared = {
+    ignored,
+    setIgnored,
     encounters,
     cloud,
     book,
@@ -401,9 +402,9 @@ export default function ReaderApp({ owner }: { owner: string }) {
     <>
       <header className="top">
         <div className="shell topinner">
-          <button className="logo" onClick={() => go('Library')} aria-label="Lumi library">
-            <Logo />
-            Lumi
+          <button className="logo" onClick={() => go('Library')} aria-label="Noxi library">
+            <img src="/favicon.svg?noxi" alt="" width="43" height="43" />
+            Noxi
           </button>
           <nav>
             {nav.map(([name, Icon]) => (
@@ -540,8 +541,8 @@ export default function ReaderApp({ owner }: { owner: string }) {
           </div>
           <h3>Reading on another device</h3>
           <p>
-            Open this site with the same ChatGPT account. Your library, folders, tags, theme and study
-            progress sync online. Wait for “Synced” before switching devices.
+            Open this site with the same ChatGPT account. Your library, folders, tags, theme and
+            study progress sync online. Wait for “Synced” before switching devices.
           </p>
           <button
             className="outline"
@@ -559,16 +560,16 @@ export default function ReaderApp({ owner }: { owner: string }) {
           </button>
           <h3>Translations</h3>
           <p>
-            Lumi checks your saved meanings and a built-in glossary first. Other selections, requested
-            hints and untranslated passages in bilingual mode go to MyMemory, subject to its daily limit.
-            The latest 60 translated pages can be kept in this browser.
+            Noxi checks your saved meanings and a built-in glossary first. Other selections,
+            requested hints and untranslated passages in bilingual mode go to MyMemory, subject to
+            its daily limit. The latest 60 translated pages can be kept in this browser.
           </p>
           <h3>Romanian audio</h3>
           <p>
             Tap the speaker to listen or the tortoise to hear it more slowly. When a matching Lingua
-            Libre recording is available, Lumi requests that audio file from Wikimedia Commons. Otherwise
-            Mihai reads the text on your device. The first download is about 45 MB. If Mihai can’t load,
-            Lumi tries a Romanian voice installed on your device.
+            Libre recording is available, Noxi requests that audio file from Wikimedia Commons.
+            Otherwise Mihai reads the text on your device. The first download is about 45 MB. If
+            Mihai can’t load, Noxi tries a Romanian voice installed on your device.
           </p>
           <a className="link" href="/romanian/credits.txt" target="_blank" rel="noreferrer">
             Audio sources and licences
@@ -576,12 +577,14 @@ export default function ReaderApp({ owner }: { owner: string }) {
           <h3>Reading shortcuts</h3>
           <p>
             Click a word or drag across a phrase. On touchscreens, tap a word, choose{' '}
-            <strong>Phrase</strong>, then tap the last word. Use keys 1–4 to save a level. Esc closes the
-            selection.
+            <strong>Phrase</strong>, then tap the last word. Use keys 1–4 to save a level. Esc
+            closes the selection.
           </p>
           <p>
-            Blue marks unrated words across your library. Only words rated Known lose their highlight. A
-            phrase has its own rating, separate from the words inside it.
+            Blue marks unrated words across your library. Known and ignored words have no highlight.
+            Choose <strong>Ignore word</strong> to skip a name, number or other word in reviews and
+            statistics across books. Restore it from Vocabulary → Ignored. Phrases have their own
+            ratings.
           </p>
           <button
             className="link"
@@ -634,6 +637,70 @@ function Dropdown({
     </label>
   )
 }
+export function IgnoreButton({ text, onClick }: { text: string; onClick: () => void }) {
+  return (
+    <button
+      className="link ignoreAction"
+      onClick={onClick}
+      title="Exclude from reviews and statistics across all books"
+    >
+      <EyeOff size={16} /> {text.includes(' ') ? 'Ignore phrase' : 'Ignore word'}
+    </button>
+  )
+}
+function IgnoredList({ ignored, setIgnored }: Shared) {
+  const [open, show] = useState(false)
+  const [q, search] = useState('')
+  const entries = Array.from(ignored)
+    .filter(([key]) => key.includes(normalize(q)))
+    .sort((a, b) => a[0].localeCompare(b[0], 'ro', { numeric: true }))
+  return (
+    <>
+      <button
+        className="outline"
+        onClick={() => {
+          search('')
+          show(true)
+        }}
+      >
+        <EyeOff /> Ignored ({ignored.size})
+      </button>
+      {open && (
+        <Dialog title="Ignored words" close={() => show(false)}>
+          <p>
+            Ignored words stay in the text without highlights. They’re excluded from reviews and
+            statistics across all books. Restoring a saved word brings back its previous rating and
+            review schedule.
+          </p>
+          {ignored.size > 0 && (
+            <SearchBox value={q} set={search} placeholder="Search ignored words" />
+          )}
+          <div className="ignoredList">
+            {entries.map(([key, text]) => (
+              <div className="row spread" key={key}>
+                <strong lang="ro">{text}</strong>
+                <button
+                  className="link"
+                  aria-label={'Restore ' + text}
+                  onClick={() => setIgnored(text, false)}
+                >
+                  <RotateCcw size={16} /> Restore
+                </button>
+              </div>
+            ))}
+            {!entries.length && (
+              <p>
+                {ignored.size
+                  ? 'No matches.'
+                  : 'No ignored words. Select a word in the reader to ignore it.'}
+              </p>
+            )}
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
 function Vocabulary(p: Shared) {
   const [level, setLevel] = useState(0),
     [sort, order] = useState('Learning first'),
@@ -669,8 +736,14 @@ function Vocabulary(p: Shared) {
   return (
     <div className="page">
       <div className="row spread vocabTitle">
-        <Heading title="Vocabulary" sub="Your saved words, phrases and sentences across all texts." />
-        <ExportWords words={words} books={p.books} />
+        <Heading
+          title="Vocabulary"
+          sub="Your saved words, phrases and sentences across all texts."
+        />
+        <div className="row vocabActions">
+          <IgnoredList {...p} />
+          <ExportWords words={words} books={p.books} />
+        </div>
       </div>
       <div className="chips">
         {[0, ...nums].map((n) => (
@@ -757,7 +830,12 @@ function Vocabulary(p: Shared) {
             <h3 className="wrap">{edit.text}</h3>
             <AudioPrompt variant="word" text={edit.text} />
           </div>
-          <WordInfo text={edit.text} counts={p.encounters} context={edit.context} english={edit.en} />
+          <WordInfo
+            text={edit.text}
+            counts={p.encounters}
+            context={edit.context}
+            english={edit.en}
+          />
           <label className="field">
             English
             <input
@@ -785,6 +863,13 @@ function Vocabulary(p: Shared) {
             active={edit.level}
             change={(level) => select({ ...edit, level, due: 0, interval: 0 })}
           />
+          <IgnoreButton
+            text={edit.text}
+            onClick={() => {
+              p.setIgnored(edit.text, true)
+              select(null)
+            }}
+          />
           <div className="row spread">
             <button
               className="link error"
@@ -792,7 +877,8 @@ function Vocabulary(p: Shared) {
                 if (window.confirm('Remove this entry from vocabulary and flashcards?')) {
                   const id = normalize(edit.text)
                   const old = p.cloud.cache.current[`word:${id}`]
-                  if (old && !p.cloud.cache.current[`xp:${id}`]) write(`xp:${id}`, legacyCredit(old))
+                  if (old && !p.cloud.cache.current[`xp:${id}`])
+                    write(`xp:${id}`, legacyCredit(old))
                   write(`word:${id}`, null)
                   select(null)
                 }
@@ -820,9 +906,14 @@ function Review(p: Shared) {
     [now, tick] = useState(Date.now)
   const mode = p.cloud.db['prefs:practiceMode'] || 'Translation'
   const [busy, wait] = useState(false)
-  const [pool, setPool] = useState<string[]>([])
+  // Preserve the order of the choices when a clock update syncs mid-card.
+  const [choices, setChoices] = useState<Vocab[]>([])
+  useEffect(() => {
+    if (choices.some((w) => p.ignored.has(normalize(w.text))))
+      setChoices(choices.filter((w) => !p.ignored.has(normalize(w.text))))
+  }, [p.ignored, choices])
+  const pool = useMemo(() => choices.map((w) => w.en).filter(Boolean), [choices])
   const [dueOnly, limit] = useState(true)
-  useStudyClock(p.track, !!session?.length, true)
   useEffect(() => {
     const update = () => tick(Date.now())
     const timer = setInterval(update, 10000)
@@ -833,13 +924,17 @@ function Review(p: Shared) {
     }
   }, [])
   const available = p.words
-    .filter((w) => group === 'All levels' || (group === 'Still studying' ? w.level > 1 : w.level === 4))
+    .filter(
+      (w) => group === 'All levels' || (group === 'Still studying' ? w.level > 1 : w.level === 4),
+    )
     .sort((a, b) => a.due - b.due || a.created - b.created)
   const due = available.filter((w) => w.due <= now)
   const upcoming = available.filter((w) => w.due > now)
-  const current = session?.length ? p.cloud.db[`word:${session[0]}`] : null
+  const current =
+    session?.length && !p.ignored.has(session[0]) ? p.cloud.db[`word:${session[0]}`] : null
+  useStudyClock(p.track, !!current, session?.[0])
   const begin = (deck: Vocab[], scheduled = true) => {
-    setPool(p.words.map((w) => w.en).filter(Boolean))
+    setChoices(p.words)
     limit(scheduled)
     earn(0)
     tick(Date.now())
@@ -859,7 +954,7 @@ function Review(p: Shared) {
     const received = p.rate({ ...current, en: current.en || lookup, level: n }, true)
     earn((old) => old + received)
     tick(Date.now())
-    p.track(0, 1)
+    p.track(0, 1, 0, day(), normalize(current.text))
     next()
   }
   useHotkeys(grade, () => start(null))
@@ -971,7 +1066,9 @@ function Review(p: Shared) {
                     <div key={normalize(w.text)} className={'row l' + w.level}>
                       <i className="leveldot" />
                       <span lang="ro">{w.text}</span>
-                      <time title={new Date(w.due).toLocaleString('en-GB')}>{dueText(w.due, now)}</time>
+                      <time title={new Date(w.due).toLocaleString('en-GB')}>
+                        {dueText(w.due, now)}
+                      </time>
                     </div>
                   ))}
                   {upcoming.length > 4 && <small>+ {upcoming.length - 4} more scheduled</small>}
@@ -981,7 +1078,9 @@ function Review(p: Shared) {
                 <button className="outline" onClick={() => begin(available, false)}>
                   Practise all {available.length}
                 </button>
-                <small>Early practice keeps the next review date if your rating stays the same.</small>
+                <small>
+                  Early practice keeps the next review date if your rating stays the same.
+                </small>
               </div>
               <details className="xpHelp">
                 <summary>
@@ -989,12 +1088,12 @@ function Review(p: Shared) {
                 </summary>
                 <p>
                   New learning cards are ready now. After a scheduled review, Learning repeats in 10
-                  minutes. Familiar, Confident and Known start at 1, 3 and 7 days. Successful reviews
-                  stretch the gap. A lower rating brings a card back sooner.
+                  minutes. Familiar, Confident and Known start at 1, 3 and 7 days. Successful
+                  reviews stretch the gap. A lower rating brings a card back sooner.
                 </p>
                 <p>
-                  Scheduled reviews earn XP. During early practice you can earn XP for a new personal
-                  best.
+                  Scheduled reviews earn XP. During early practice you can earn XP for a new
+                  personal best.
                 </p>
               </details>
             </div>
@@ -1017,9 +1116,12 @@ function Review(p: Shared) {
             <strong>
               Card {done + 1} of {session.length + done}
             </strong>
-            <button className="link" onClick={() => start(null)}>
-              End review
-            </button>
+            <div className="row reviewActions">
+              <IgnoreButton text={current.text} onClick={() => p.setIgnored(current.text, true)} />
+              <button className="link" onClick={() => start(null)}>
+                End review
+              </button>
+            </div>
           </div>
           <div className="progress">
             <i style={{ width: (100 * done) / (session.length + done) + '%' }} />
@@ -1034,7 +1136,9 @@ function Review(p: Shared) {
             reveal={reveal}
             show={() => flip(true)}
           >
-            <h3>{current.en || lookup || (busy ? 'Looking up the meaning…' : 'No saved meaning')}</h3>
+            <h3>
+              {current.en || lookup || (busy ? 'Looking up the meaning…' : 'No saved meaning')}
+            </h3>
             {!current.en && !lookup && !busy && (
               <button
                 className="link"
@@ -1085,7 +1189,7 @@ function Statistics({ progress, words, books }: Shared) {
   const offset = days.has(day()) ? 0 : 1
   while (days.has(day(dayBefore(streak + offset)))) streak++
   const total = [...days.values()].reduce((a, v) => a + v.seconds, 0),
-    reviews = [...days.values()].reduce((a, v) => a + v.reviews, 0)
+    reviews = progress.reviews
   const wc = words.filter((w) => !normalize(w.text).includes(' ')).length,
     pc = words.length - wc
   const week = Array.from({ length: 7 }, (_, i) => dayBefore(6 - i))
@@ -1102,6 +1206,12 @@ function Statistics({ progress, words, books }: Shared) {
       <Heading title="Statistics" sub="Your reading and review activity across devices." />
       <Experience progress={progress} />
       <ActivityGrid days={days} />
+      {progress.ambiguous && (
+        <p className="lookupHelp">
+          Some earlier reviews were saved as daily totals. The calendar may include ignored cards
+          from those days. The overall count excludes them.
+        </p>
+      )}
       <div className="metrics">
         {stats.map(([Icon, n, title]) => (
           <div key={title} className="panel metric">
@@ -1152,8 +1262,8 @@ function Statistics({ progress, words, books }: Shared) {
         </div>
       </div>
       <small>
-        {books.length} {books.length === 1 ? 'text' : 'texts'} in your library. Reading and review timers
-        pause after two minutes without interaction or when you leave the tab.
+        {books.length} {books.length === 1 ? 'text' : 'texts'} in your library. Reading and review
+        timers pause after two minutes without interaction or when you leave the tab.
       </small>
     </div>
   )

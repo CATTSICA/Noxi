@@ -243,7 +243,7 @@ export function readEpub(archive: Uint8Array) {
       const nested = headings.some((h) => h.localName === 'h1')
       if (headings.length > 1)
         headings.forEach((h, i) => {
-          const anchor = 'lumi-heading-' + i
+          const anchor = 'noxi-heading-' + i
           h.setAttribute('id', anchor)
           links.push({
             path: item.path,

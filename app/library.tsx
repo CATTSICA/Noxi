@@ -19,7 +19,7 @@ import {
   Tag,
   X,
 } from 'lucide-react'
-import { useText, forgetText, Dialog, Empty, SearchBox, type Shared } from './lumi'
+import { useText, forgetText, Dialog, Empty, SearchBox, type Shared } from './noxi'
 import { useBookDetails, coverSrc } from './book-details'
 import { normalize } from './story'
 import { post, counts, coverage, splitPages, bookmarkPercent, type Book as Doc } from './model'
@@ -455,13 +455,13 @@ function BookCard({
   const folder = p.cloud.db[`folder:${item.folder}`]
   const { body, error, retry } = useText(b.id)
   const f = useMemo(() => counts(body), [body]),
-    c = coverage(f, known),
+    c = coverage(f, known, p.ignored),
     mark = p.cloud.db[`mark:${b.id}`],
     pos = p.cloud.db[`pos:${b.id}`]
   const progress = useMemo(
     () =>
-      body && mark ? bookmarkPercent(splitPages(body, undefined, b.chapters), mark, c.total) : '',
-    [body, mark, c.total, b.chapters],
+      body && mark ? bookmarkPercent(splitPages(body, undefined, b.chapters), mark, f.total) : '',
+    [body, mark, f.total, b.chapters],
   )
   const Icon = b.kind === 'Website' ? Globe2 : b.kind === 'PDF' ? FileText : Book
   return (

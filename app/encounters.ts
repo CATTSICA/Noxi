@@ -9,7 +9,7 @@ export function encounterCounts(db: Store) {
   for (const k of Object.keys(db)) {
     if (!k.startsWith('seen:')) continue
     for (const [word, count] of Object.entries(db[k as `seen:${string}`] || {})) {
-      if (Number.isSafeInteger(count) && count > 0)
+      if (!db[`ignored:${word}`] && Number.isSafeInteger(count) && count > 0)
         totals.set(word, (totals.get(word) || 0) + count)
     }
   }
@@ -27,6 +27,7 @@ export function useEncounters(
   const visit = useRef({ page, counted: new Set<number>() })
   const record = useCallback(
     (batch: Map<string, number>) => {
+      for (const key of batch.keys()) if (cache.current[`ignored:${key}`]) batch.delete(key)
       if (batch.size) {
         const previous = cache.current[`seen:${bucket.current}`]
         // Keep each update comfortably below the sync record size limit.

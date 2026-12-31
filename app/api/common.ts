@@ -3,7 +3,8 @@ import { env } from 'cloudflare:workers'
 export const identity = async (req: Request) => {
   if (
     req.method !== 'GET' &&
-    (!req.headers.has('x-lumi') || req.headers.get('sec-fetch-site') === 'cross-site')
+    ((!req.headers.has('x-noxi') && !req.headers.has('x-lumi')) ||
+      req.headers.get('sec-fetch-site') === 'cross-site')
   )
     return null
   const user = await getChatGPTUser()

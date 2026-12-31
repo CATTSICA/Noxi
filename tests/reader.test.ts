@@ -6,7 +6,17 @@ import { conjugations, matches, selectedTense, type Entry } from '../app/grammar
 import { grade } from '../app/grading'
 import { paragraphs } from '../app/story'
 import { encounterCounts } from '../app/encounters'
-import { splitPages } from '../app/model'
+import {
+  splitPages,
+  activeWords,
+  counts as frequency,
+  coverage,
+  ignoredWords,
+  parsePage,
+  type Store,
+  type Vocab,
+} from '../app/model'
+import { statsFor, wordLevel } from '../app/progress'
 
 const all = paragraphs.map(([ro, en]) => ({ ro, en }))
 const first = all.slice(0, 1)
@@ -139,4 +149,70 @@ test('a compound verb in context outranks an unrelated noun sense', () => {
     lookup('citit', 'read', 'Am citit o carte.').map((r) => r.kind),
     ['verb'],
   )
+})
+
+test('names, numbers and decimal amounts are selectable and ignored across books', () => {
+  const text = 'Ana are 1.250,50 lei. ANA are 42.'
+  const { words, pick } = parsePage(text)
+  const amount = pick(text.indexOf('1.'))
+  assert.equal(amount?.q, '1.250,50')
+  assert.equal(amount?.context, 'Ana are 1.250,50 lei.')
+  assert.equal(words[4].key, 'ana')
+  assert.equal(words.at(-1)?.key, '42')
+  const db: Store = { 'ignored:ana': 'Ana', 'ignored:1.250,50': '1.250,50', 'ignored:42': '42' }
+  const ignored = ignoredWords(db)
+  const known = new Set(['ana', 'are'])
+  assert.deepEqual(coverage(frequency(text), known, ignored), { n: 2, total: 3, percent: 66.7 })
+  assert.deepEqual(coverage(frequency('Ana 42'), known, ignored), { n: 0, total: 0, percent: 0 })
+  assert.equal(activeWords(db).length, 0)
+  assert.equal(wordLevel(db, '42'), null)
+  delete db['ignored:42']
+  assert.equal(wordLevel(db, '42'), 0)
+  assert.equal(activeWords(db).length, 0)
+})
+
+test('ignoring a saved card omits encounters, reviews, review time and XP without losing state', () => {
+  const card: Vocab = {
+    text: 'Cluj',
+    en: 'Cluj',
+    level: 2,
+    created: 1,
+    updated: 2,
+    context: 'În Cluj.',
+    due: 123456,
+    reviews: 2,
+    interval: 3,
+    book: 'cluj',
+  }
+  const today = '2026-07-14'
+  const db: Store = {
+    'word:cluj': card,
+    'xp:cluj': { best: 2, credits: { [today]: 14 } },
+    'seen:test': { cluj: 9, în: 1 },
+    'activity:2026-07-14:previous': { seconds: 125, reviews: 1 },
+    'activity:2026-07-14:linked:cluj': { word: 'cluj', seconds: 0, reviewTime: 20, reviews: 1 },
+    'activity:2026-07-14:linked:în': { word: 'în', seconds: 0, reviewTime: 5, reviews: 1 },
+    'xp:în': { best: 4, credits: { [today]: 2 } },
+  }
+  const before = statsFor(db)
+  assert.equal(before.reviews, 3)
+  assert.equal(before.total, 16)
+  db['ignored:cluj'] = 'Cluj'
+  assert.equal(wordLevel(db, 'cluj'), null)
+  assert.deepEqual(activeWords(db), [])
+  assert.deepEqual([...encounterCounts(db)], [['în', 1]])
+  const after = statsFor(db)
+  assert.equal(after.reviews, 1)
+  assert.equal(after.total, 2)
+  assert.equal(after.days.get(today)?.reviews, 1)
+  assert.equal(after.days.get(today)?.reviewTime, 5)
+  assert.equal(after.days.get(today)?.seconds, 125)
+  delete db['ignored:cluj']
+  assert.deepEqual(statsFor(db), before)
+  assert.equal(wordLevel(db, 'cluj'), 2)
+  assert.equal(activeWords(db)[0], card)
+  assert.equal(encounterCounts(db).get('cluj'), 9)
+  delete db['xp:cluj']
+  db['ignored:cluj'] = 'Cluj'
+  assert.equal(statsFor(db).total, 2)
 })

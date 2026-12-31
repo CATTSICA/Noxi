@@ -25,9 +25,10 @@ export type Vocab = {
   book: string
 }
 export type Position = { page: number; at: number; label: string; when: number }
-export type Activity = { seconds: number; reviews: number; reviewTime?: number }
+export type Activity = { seconds: number; reviews: number; reviewTime?: number; word?: string }
 export type Shelf = { folder: string; tags: string[] }
 export type Store = {
+  [x: `ignored:${string}`]: string | undefined
   [x: `seen:${string}`]: Record<string, number> | undefined
   [x: `folder:${string}`]: string | undefined
   [x: `shelf:${string}`]: Shelf | undefined
@@ -63,7 +64,7 @@ export async function post<T = unknown>(url: string, body: unknown, timeout = 30
   try {
     const r = await fetch('/api/' + url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-lumi': '1' },
+      headers: { 'Content-Type': 'application/json', 'x-noxi': '1' },
       body: JSON.stringify(body),
       signal: controller.signal,
       keepalive: url === 'sync' && JSON.stringify(body).length < 12000,
@@ -79,7 +80,19 @@ export async function post<T = unknown>(url: string, body: unknown, timeout = 30
     clearTimeout(timer)
   }
 }
-export const regex = /[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)*/gu
+// Keep numbers selectable, including grouped thousands and decimal fractions.
+export const regex = /\p{N}+(?:[.,]\p{N}+)*|[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)*/gu
+export function activeWords(db: Store) {
+  return Object.entries(db)
+    .filter(([k]) => k.startsWith('word:') && !db[`ignored:${k.slice(5)}`])
+    .map(([, value]) => value as Vocab)
+}
+export function ignoredWords(db: Store) {
+  const entries = new Map<string, string>()
+  for (const [k, v] of Object.entries(db))
+    if (k.startsWith('ignored:') && typeof v === 'string' && v) entries.set(k.slice(8), v)
+  return entries
+}
 export type Word = { raw: string; key: string; start: number; end: number; s: number }
 export type Line = { start: number; end: number; words: Word[] }
 export type Selection = { start: number; end: number; q: string; context: string }
@@ -152,7 +165,7 @@ export function parsePage(p: string) {
     const start = m.index!,
       end = start + m[0].length
     const line: Line = { start, end, words: [] }
-    for (const s of m[0].matchAll(/[^.!?…]+(?:[.!?…]+[”»"’]*)?/gu)) {
+    for (const s of m[0].matchAll(/(?:[^.!?…]|(?<=\p{N})\.(?=\p{N}))+(?:[.!?…]+[”»"’]*)?/gu)) {
       const from = start + s.index!
       const index =
         spans.push({
@@ -200,10 +213,20 @@ export function counts(body: string) {
   }
   return { freq, total }
 }
-export function coverage(f: ReturnType<typeof counts>, known: Set<string>) {
+export function eligibleCount(f: ReturnType<typeof counts>, ignored: Map<string, string>) {
+  let total = f.total
+  for (const k of ignored.keys()) total -= f.freq.get(k) || 0
+  return total
+}
+export function coverage(
+  f: ReturnType<typeof counts>,
+  known: Set<string>,
+  ignored = new Map<string, string>(),
+) {
+  const total = eligibleCount(f, ignored)
   let n = 0
-  for (const k of known) n += f.freq.get(k) || 0
-  return { n, total: f.total, percent: f.total ? Math.round((1000 * n) / f.total) / 10 : 0 }
+  for (const k of known) if (!ignored.has(k)) n += f.freq.get(k) || 0
+  return { n, total, percent: total ? Math.round((1000 * n) / total) / 10 : 0 }
 }
 export function schedule(v: Vocab, level: number, now = Date.now()): Vocab {
   // A lapse resets the card to ten minutes. Shorten the gap if recall

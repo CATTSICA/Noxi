@@ -2,7 +2,7 @@
 import { fromBrowser, isPublic } from './article'
 import { useState, useRef } from 'react'
 import { ChevronDown, FileUp, Link2, TextCursorInput, LoaderCircle } from 'lucide-react'
-import { Dialog } from './lumi'
+import { Dialog } from './noxi'
 import { useBookDetails } from './book-details'
 import { useOrganisation } from './shelf'
 import type { Cloud } from './sync'
@@ -338,7 +338,7 @@ export default function Importer({
         </div>
       )}
       <small>
-        Lumi saves the text, book details, cover and available chapters. Untranslated selections go
+        Noxi saves the text, book details, cover and available chapters. Untranslated selections go
         to MyMemory when you translate.
       </small>
     </Dialog>

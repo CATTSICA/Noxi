@@ -8,11 +8,11 @@ import './study.css'
 import './books.css'
 import './translation-test.css'
 export const metadata: Metadata = {
-  title: 'Lumi · Romanian Reader',
+  title: 'Noxi · Romanian Reader',
   description: 'Read in Romanian, learn new words and review them in your own library.',
-  icons: { icon: '/favicon.svg', apple: '/apple.png' },
+  icons: { icon: '/favicon.svg?noxi', apple: '/apple.png?noxi' },
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'Lumi', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Noxi', statusBarStyle: 'default' },
 }
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

@@ -42,6 +42,8 @@ import {
   type Position,
   type Vocab,
   parsePage,
+  counts,
+  eligibleCount,
   splitPages,
   bookmarkPercent,
   regex,
@@ -49,7 +51,7 @@ import {
   translate,
   levels,
 } from './model'
-import { type Shared, Flag, LevelButtons, useHotkeys } from './lumi'
+import { type Shared, Flag, LevelButtons, useHotkeys, IgnoreButton } from './noxi'
 type Props = Shared & { body: string; start?: Position }
 function jump(at: number) {
   requestAnimationFrame(() => {
@@ -103,11 +105,8 @@ export default function Reader(p: Props) {
   const enterButton = useRef<HTMLButtonElement>(null)
   const exitButton = useRef<HTMLButtonElement>(null)
   const { lines, words: tokens, pick } = useMemo(() => parsePage(current), [current])
-  const total = useMemo(() => {
-    let n = 0
-    for (const m of body.matchAll(regex)) if (m[0]) n++
-    return n
-  }, [body])
+  const frequencies = useMemo(() => counts(body), [body])
+  const total = eligibleCount(frequencies, p.ignored)
   const [sel, select] = useState<Selection | null>(() =>
     starter && !initial.current ? pick(tokens[3].start) : null,
   )
@@ -132,13 +131,17 @@ export default function Reader(p: Props) {
   const touch = useRef(false)
   const dragRef = useRef<{ a: number; b: number } | null>(null)
   const key = normalize(sel?.q || ''),
-    saved = db[`word:${key}`]
-  const label = saved?.en || cached(sel?.q || '') || (answer.key === key ? answer.text : '')
+    ignored = p.ignored.has(key),
+    saved = ignored ? undefined : db[`word:${key}`]
+  const label =
+    saved?.en ||
+    cached(sel?.q || '') ||
+    (/^\p{N}+[\p{N}.,]*$/u.test(key) ? key : answer.key === key ? answer.text : '')
   const failed = answer.key === key && answer.error && !label
   const mark = db[`mark:${id}`]
   const markedPercent = useMemo(
-    () => (mark ? bookmarkPercent(pages, mark, total) : ''),
-    [pages, mark, total],
+    () => (mark ? bookmarkPercent(pages, mark, frequencies.total) : ''),
+    [pages, mark, frequencies.total],
   )
   const canSee = !focus && (!hidden || shown)
   const side = useRef<HTMLDivElement>(null)
@@ -342,7 +345,7 @@ export default function Reader(p: Props) {
     }
   }, [pick])
   useEffect(() => {
-    if (!sel || !canSee || label || (!panel && small)) return
+    if (!sel || ignored || !canSee || label || (!panel && small)) return
     let active = true
     setAnswer({ key, text: '', error: false })
     translate(sel.q)
@@ -355,7 +358,7 @@ export default function Reader(p: Props) {
     return () => {
       active = false
     }
-  }, [sel, key, canSee, panel, small, retry, label])
+  }, [sel, key, canSee, panel, small, retry, label, ignored])
   function clear() {
     if (bookmarks || display) {
       marks(false)
@@ -376,7 +379,7 @@ export default function Reader(p: Props) {
     point(null)
   }
   function saveLevel(n: number, en = label) {
-    if (!sel || !key) return
+    if (!sel || !key || cache.current[`ignored:${key}`]) return
     const k = `word:${key}` as const
     const now = Date.now(),
       prev = cache.current[k]
@@ -397,7 +400,7 @@ export default function Reader(p: Props) {
       translate(sel.q)
         .then((result) => {
           const v = cache.current[k]
-          if (v && !v.en) write(k, { ...v, en: result })
+          if (v && !v.en && !cache.current[`ignored:${key}`]) write(k, { ...v, en: result })
         })
         .catch(() => toast('Level saved. Add an English meaning in Vocabulary.'))
     if (small) {
@@ -457,7 +460,7 @@ export default function Reader(p: Props) {
     const saved = place(at)
     write(`mark:${id}`, saved)
     marks(false)
-    toast('Bookmark saved · ' + bookmarkPercent(pages, saved, total) + ' through')
+    toast('Bookmark saved · ' + bookmarkPercent(pages, saved, frequencies.total) + ' through')
   }
   function notepad() {
     if (!notes || (small && !panel)) {
@@ -497,11 +500,12 @@ export default function Reader(p: Props) {
         role="button"
         tabIndex={0}
         data-at={t.start}
-        aria-description={level === 0 ? 'New word' : levels[level]}
+        aria-description={level === null ? 'Ignored' : level === 0 ? 'New word' : levels[level]}
         className={
-          'word l' +
-          (colors ? level : 1) +
-          (colors && level !== 1 && phrase && phrase > 1 ? ' phraseLine phrase' + phrase : '') +
+          (level === null ? 'word ignored' : 'word l' + (colors ? level : 1)) +
+          (colors && level !== null && level !== 1 && phrase && phrase > 1
+            ? ' phraseLine phrase' + phrase
+            : '') +
           (selected ? (saved && !drag ? ' chosen rated' : ' chosen') : '') +
           (linked ? (context ? ' linkedContext' : ' linkedRomanian') : '') +
           (marked ? ' marked' : '') +
@@ -650,7 +654,8 @@ export default function Reader(p: Props) {
                 </label>
                 <small className="newLegend">
                   <i />
-                  Blue marks unrated words in every text. Press 1 to mark a word as known.
+                  Blue marks unrated words. Press 1 to mark a word as known, or use Ignore word to
+                  skip names and numbers.
                 </small>
               </div>
             )}
@@ -951,7 +956,18 @@ export default function Reader(p: Props) {
                     </h3>
                     <AudioPrompt variant="selection" text={sel.q} />
                   </div>
-                  {!canSee ? (
+                  {ignored ? (
+                    <div className="ignoredNotice">
+                      <strong>
+                        <EyeOff size={17} /> Ignored
+                      </strong>
+                      <p>Excluded from reviews and statistics across all books.</p>
+                      <button className="outline" onClick={() => p.setIgnored(sel.q, false)}>
+                        <Undo2 size={16} />{' '}
+                        {sel.q.includes(' ') ? 'Restore phrase' : 'Restore word'}
+                      </button>
+                    </div>
+                  ) : !canSee ? (
                     <button className="outline reveal" onClick={() => reveal(true)}>
                       <Eye />
                       Check translation
@@ -1022,7 +1038,7 @@ export default function Reader(p: Props) {
                       </button>
                     </div>
                   )}
-                  {canSee && !mode && (
+                  {!ignored && canSee && !mode && (
                     <WordInfo
                       text={sel.q}
                       counts={p.encounters}
@@ -1057,31 +1073,42 @@ export default function Reader(p: Props) {
                     </button>
                   </div>
                 </div>
-                <div className="rate">
-                  <div className="row spread">
-                    <h4>Familiarity</h4>
-                    {saved ? (
-                      <span className="saved">
-                        <Check />
-                        Saved
-                      </span>
-                    ) : (
-                      <small>Press 1–4</small>
-                    )}
-                  </div>
-                  <LevelButtons
-                    active={saved?.level}
-                    change={saveLevel}
-                    disabled={mode || !canSee}
-                    betterThan={db[`xp:${key}`]?.best ?? saved?.level ?? 5}
-                  />
-                  {colors && (
-                    <div className="newLegend">
-                      <i />
-                      Blue words are unrated
+                {!ignored && (
+                  <div className="rate">
+                    <div className="row spread">
+                      <h4>Familiarity</h4>
+                      {saved ? (
+                        <span className="saved">
+                          <Check />
+                          Saved
+                        </span>
+                      ) : (
+                        <small>Press 1–4</small>
+                      )}
                     </div>
-                  )}
-                </div>
+                    <LevelButtons
+                      active={saved?.level}
+                      change={saveLevel}
+                      disabled={mode || !canSee}
+                      betterThan={db[`xp:${key}`]?.best ?? saved?.level ?? 5}
+                    />
+                    <div className="row rateFooter">
+                      {colors && (
+                        <div className="newLegend">
+                          <i />
+                          Unrated
+                        </div>
+                      )}
+                      <IgnoreButton
+                        text={sel.q}
+                        onClick={() => {
+                          edit(false)
+                          p.setIgnored(sel.q, true)
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
               </>
             ) : (
               <div className="waiting">
@@ -1103,7 +1130,7 @@ export default function Reader(p: Props) {
                   choose <b>Phrase</b>.
                 </p>
               </div>
-              <img src="/pisica.webp" alt="" />
+              <img src="/nox-reading.svg" alt="" />
             </section>
           )}
         </aside>

@@ -35,11 +35,16 @@ export function award(
   const credits = { ...previous?.credits }
   credits[today] = (credits[today] || 0) + earned
   return {
-    ledger: { best: Math.min(level, previous?.best ?? 5), credits, lastDue: due ?? previous?.lastDue },
+    ledger: {
+      best: Math.min(level, previous?.best ?? 5),
+      credits,
+      lastDue: due ?? previous?.lastDue,
+    },
     earned,
   }
 }
 export function wordLevel(db: Store, normalized: string) {
+  if (db[`ignored:${normalized}`]) return null
   return db[`word:${normalized}`]?.level ?? 0
 }
 export function statsFor(db: Store) {
@@ -48,16 +53,37 @@ export function statsFor(db: Store) {
     if (!days.has(key)) days.set(key, { ...emptyDay })
     return days.get(key)!
   }
-  let total = 0
+  let total = 0,
+    legacyReviews = 0,
+    linkedReviews = 0
+  const ignoredReviews = new Map<string, number>()
+  const legacyByDay = new Map<string, number>()
   for (const [k, v] of Object.entries(db)) {
     if (k.startsWith('activity:')) {
-      const stat = get(k.split(':')[1]),
-        a = v as Activity
+      const a = v as Activity
+      if (a.word && db[`ignored:${a.word}`]) {
+        ignoredReviews.set(a.word, (ignoredReviews.get(a.word) || 0) + a.reviews)
+        continue
+      }
+      const date = k.split(':')[1]
+      if (a.word) linkedReviews += a.reviews
+      else if (a.reviews) {
+        legacyReviews += a.reviews
+        legacyByDay.set(date, (legacyByDay.get(date) || 0) + a.reviews)
+      }
+      const stat = get(date)
       stat.seconds += a.seconds || 0
       stat.reviewTime += a.reviewTime || 0
       stat.reviews += a.reviews || 0
       continue
     }
+    if (k.startsWith('ignored:')) {
+      const key = k.slice(8)
+      if (!ignoredReviews.has(key)) ignoredReviews.set(key, 0)
+      continue
+    }
+    if (k.startsWith('xp:') && db[`ignored:${k.slice(3)}`]) continue
+    if (k.startsWith('word:') && db[`ignored:${k.slice(5)}`]) continue
     let ledger: Ledger
     if (k.startsWith('xp:')) ledger = v as Ledger
     else if (k.startsWith('word:') && !db[`xp:${k.slice(5)}`]) ledger = legacyCredit(v as Vocab)
@@ -67,16 +93,40 @@ export function statsFor(db: Store) {
       total += value
     }
   }
-  return { days, ...levelProgress(total) }
+  // Older activity only recorded daily totals. Use the card's lifetime count
+  // to adjust the overall figure without guessing historical review dates.
+  let excluded = 0
+  for (const [word, linked] of ignoredReviews)
+    excluded += Math.max(0, (db[`word:${word}`]?.reviews || 0) - linked)
+  const ambiguous = excluded > 0 && excluded < legacyReviews && legacyByDay.size > 1
+  if (excluded && !ambiguous) {
+    for (const [date, count] of legacyByDay) {
+      const stat = get(date)
+      stat.reviews -= Math.min(count, excluded)
+      if (!stat.seconds && !stat.reviewTime && !stat.reviews && !stat.xp) days.delete(date)
+    }
+  }
+  const reviews = linkedReviews + Math.max(0, legacyReviews - excluded)
+  return { days, reviews, ambiguous, ...levelProgress(total) }
 }
 // No repeated credit for editing a translation or saving a rating twice.
 // A manual change starts at the appropriate interval, but cannot create
 // a second immediately due card by switching back and forth between levels.
 export function manualRating(value: Vocab, prior?: Vocab, now = Date.now()): Vocab {
   if (prior?.level === value.level)
-    return { ...value, interval: prior.interval, due: prior.due, reviews: prior.reviews, updated: now }
+    return {
+      ...value,
+      interval: prior.interval,
+      due: prior.due,
+      reviews: prior.reviews,
+      updated: now,
+    }
   const fresh = schedule({ ...value, interval: 0 }, value.level, now)
-  return { ...fresh, reviews: prior?.reviews ?? 0, due: !prior && value.level === 4 ? 0 : fresh.due }
+  return {
+    ...fresh,
+    reviews: prior?.reviews ?? 0,
+    due: !prior && value.level === 4 ? 0 : fresh.due,
+  }
 }
 export function gradeCard(v: Vocab, level: number, now = Date.now()): Vocab {
   if (v.due <= now) return schedule(v, level, now)
@@ -99,7 +149,8 @@ export function dueText(when: number, now = Date.now()) {
   if (delta <= 3600000) return 'In ' + Math.ceil(delta / 60000) + ' min'
   if (delta < 86400000 && day(new Date(when)) === day(new Date(now)))
     return (
-      'Today at ' + new Date(when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+      'Today at ' +
+      new Date(when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
     )
   return new Date(when).toLocaleString('en-GB', {
     day: 'numeric',

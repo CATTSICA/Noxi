@@ -1,9 +1,15 @@
 import { useEffect } from 'react'
 import { day } from './model'
-export type Track = (seconds: number, reviews: number, reviewTime?: number, date?: string) => void
+export type Track = (
+  seconds: number,
+  reviews: number,
+  reviewTime?: number,
+  date?: string,
+  word?: string,
+) => void
 // Match the existing reading timeout. Split a session at local midnight so
 // late-night study goes into the correct squares, including around DST.
-export function useStudyClock(track: Track, enabled: boolean, cards = false) {
+export function useStudyClock(track: Track, enabled: boolean, word?: string) {
   useEffect(() => {
     if (!enabled) return
     let last = Date.now(),
@@ -16,7 +22,7 @@ export function useStudyClock(track: Track, enabled: boolean, cards = false) {
     function flush() {
       const seconds = Math.floor(ms / 1000)
       if (seconds) {
-        track(cards ? 0 : seconds, 0, cards ? seconds : 0, date)
+        track(word ? 0 : seconds, 0, word ? seconds : 0, date, word)
         ms -= seconds * 1000
       }
     }
@@ -67,5 +73,5 @@ export function useStudyClock(track: Track, enabled: boolean, cards = false) {
       if (!document.hidden) update()
       flush()
     }
-  }, [track, enabled, cards])
+  }, [track, enabled, word])
 }

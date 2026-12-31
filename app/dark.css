@@ -24,12 +24,6 @@
 [data-theme='dark'] :is(.logo, .levelInfo h2, .level, .answer, .scratch label, .xpMeter .row, .xpLink) {
   color: var(--ink);
 }
-[data-theme='dark'] .logo path:first-child {
-  fill: #a68af6;
-}
-[data-theme='dark'] .logo path:nth-child(2) {
-  fill: #9168e8;
-}
 [data-theme='dark']
   :is(
     .back,

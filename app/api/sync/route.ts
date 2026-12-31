@@ -5,7 +5,9 @@ export async function GET(req: Request) {
   if (!owner) return fail()
   const cursor = Number(new URL(req.url).searchParams.get('after')) || 0
   const { results } = await env
-    .DB!.prepare('SELECT k,data,rev,stamp FROM records WHERE owner=? AND rev>? ORDER BY rev LIMIT 150')
+    .DB!.prepare(
+      'SELECT k,data,rev,stamp FROM records WHERE owner=? AND rev>? ORDER BY rev LIMIT 150',
+    )
     .bind(owner, cursor)
     .all()
   return json(results)
@@ -21,7 +23,12 @@ export async function POST(req: Request) {
     rows.some(
       (r) =>
         typeof r.k !== 'string' ||
-        !/^(word|seen|xp|pos|note|mark|current|activity|example|prefs|folder|shelf):/.test(r.k) ||
+        !/^(word|ignored|seen|xp|pos|note|mark|current|activity|example|prefs|folder|shelf):/.test(
+          r.k,
+        ) ||
+        (r.k.startsWith('ignored:') &&
+          r.data !== null &&
+          (typeof r.data !== 'string' || !r.data.trim())) ||
         r.k.length > 5000 ||
         typeof r.stamp !== 'number' ||
         JSON.stringify(r.data)?.length > 100000 ||

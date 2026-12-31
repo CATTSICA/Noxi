@@ -1,5 +1,5 @@
 import { getChatGPTUser, chatGPTSignInPath } from './chatgpt-auth'
-import ReaderApp from './lumi'
+import ReaderApp from './noxi'
 export const dynamic = 'force-dynamic'
 export default async function Page() {
   const user = await getChatGPTUser()
@@ -7,7 +7,7 @@ export default async function Page() {
     return (
       <main>
         <a href={chatGPTSignInPath('/')} target="_top">
-          Sign in to Lumi
+          Sign in to Noxi
         </a>
       </main>
     )

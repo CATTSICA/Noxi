@@ -1,7 +1,7 @@
 'use client'
 import { useMemo, useRef, useState, Fragment } from 'react'
 import { BookOpen, ChevronDown, ClipboardPenLine, LoaderCircle, Pilcrow } from 'lucide-react'
-import { Dialog } from './lumi'
+import { Dialog } from './noxi'
 import { grade, type Difference } from './grading'
 import { type Line, type Store, cached, translate, parsePage } from './model'
 import { normalize } from './story'
@@ -226,7 +226,7 @@ export function TranslationTest({ page, offset, body, lines, current, at, db, id
                 </label>
                 {id !== 'cluj' && (
                   <small>
-                    Lumi sends untranslated Romanian passages to MyMemory when you check. Your
+                    Noxi sends untranslated Romanian passages to MyMemory when you check. Your
                     answer stays in this browser.
                   </small>
                 )}

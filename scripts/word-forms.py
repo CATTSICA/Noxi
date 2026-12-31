@@ -1,4 +1,4 @@
-"""Rebuild Lumi's lookup files with python scripts/word-forms.py path/to/kaikki.org-dictionary-Romanian.jsonl."""
+"""Rebuild Noxi's lookup files with python scripts/word-forms.py path/to/kaikki.org-dictionary-Romanian.jsonl."""
 import json
 import sys
 from collections import Counter, defaultdict

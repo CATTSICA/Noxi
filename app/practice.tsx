@@ -4,7 +4,7 @@ import { Languages, TextCursorInput, ListChecks, Headphones, Check, X, LoaderCir
 import { normalize } from './story'
 import { cached, translate, regex, type Vocab } from './model'
 import { AudioPrompt } from './audio-prompt'
-import { Flag } from './lumi'
+import { Flag } from './noxi'
 
 const modes = [
   ['Translation', Languages, 'Read the Romanian and recall the English meaning.'],

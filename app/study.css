@@ -509,3 +509,58 @@
 .voice-page .voiceSource {
   text-align: right;
 }
+
+.rateFooter,
+.vocabActions,
+.reviewActions {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.rateFooter {
+  margin-top: 12px;
+  justify-content: flex-end;
+}
+.rateFooter .newLegend {
+  margin: 0 auto 0 0;
+}
+.ignoreAction {
+  font-size: 0.88rem;
+  min-height: 34px;
+}
+.ignoredNotice {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--wash);
+  margin: 16px 0;
+}
+.ignoredNotice strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--deep);
+}
+.ignoredNotice p {
+  margin: 6px 0 12px;
+  font-size: 0.92rem;
+}
+.ignoredList > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.ignoredList strong {
+  overflow-wrap: anywhere;
+}
+.ignoredList button {
+  flex: none;
+  min-height: 36px;
+}
+@media (max-width: 470px) {
+  .vocabActions .outline {
+    font-size: 0.86rem;
+    padding-inline: 10px;
+  }
+  .reviewActions {
+    gap: 6px;
+    justify-content: flex-end;
+  }
+}
