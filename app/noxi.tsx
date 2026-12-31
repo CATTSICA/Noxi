@@ -42,7 +42,7 @@ import {
   dayBefore,
   activeWords,
   ignoredWords,
-  cached,
+  setTranslationOwner,
   translate,
   type Book as Doc,
   type Vocab,
@@ -273,6 +273,10 @@ export type Shared = {
   rate: (item: Vocab, review?: boolean) => number
 }
 export default function ReaderApp({ owner }: { owner: string }) {
+  useEffect(() => {
+    setTranslationOwner(owner)
+    return () => setTranslationOwner('')
+  }, [owner])
   const cloud = useCloud(owner),
     { ready, db, status, write } = cloud
   const [screen, setScreen] = useState<Screen>('Reader')
@@ -560,9 +564,9 @@ export default function ReaderApp({ owner }: { owner: string }) {
           </button>
           <h3>Translations</h3>
           <p>
-            Noxi checks your saved meanings and a built-in glossary first. Other selections,
-            requested hints and untranslated passages in bilingual mode go to MyMemory, subject to
-            its daily limit. The latest 60 translated pages can be kept in this browser.
+            Noxi checks your saved meanings and its glossary first. It reuses translations for up to
+            90 days in this browser and across devices on your account. Only missing translations
+            go to MyMemory, which has a daily limit.
           </p>
           <h3>Romanian audio</h3>
           <p>

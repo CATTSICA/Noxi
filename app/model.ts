@@ -1,3 +1,5 @@
+import { translationCache } from './translation-cache'
+import { requestTranslation, type Translation } from './translation'
 import type { Ledger } from './progress'
 import { normalize, gloss } from './story'
 export type Chapter = { title: string; at: number; depth: number }
@@ -242,9 +244,16 @@ export function schedule(v: Vocab, level: number, now = Date.now()): Vocab {
   else next.setDate(next.getDate() + interval)
   return { ...v, level, reviews: v.reviews + 1, interval, updated: now, due: next.getTime() }
 }
-const memo = new Map<string, string>()
+async function loadTranslation(q: string, reverse: boolean) {
+  const result = await post<Translation | { useBrowser: true }>('translate', { q, reverse }, 14000)
+  return 'useBrowser' in result ? requestTranslation(q, reverse) : result
+}
+let translations = translationCache('', loadTranslation)
+export function setTranslationOwner(owner: string) {
+  translations = translationCache(owner, loadTranslation)
+}
 export function cached(q: string) {
-  return gloss(q) || memo.get(normalize(q)) || ''
+  return gloss(q) || translations.peek(q)
 }
 function chunks(q: string) {
   const arr: string[] = []
@@ -259,60 +268,14 @@ function chunks(q: string) {
   if (piece) arr.push(piece)
   return arr
 }
-const pending = new Map<string, Promise<string>>()
-const reverseMemo = new Map<string, string>()
 export function reverseTranslate(q: string) {
-  return ask(q, true)
-}
-async function ask(q: string, reverse = false) {
-  const saved = reverse ? reverseMemo.get(normalize(q)) : cached(q)
-  if (saved) return saved
-  const key = (reverse ? 'en:' : 'ro:') + normalize(q)
-  if (pending.has(key)) return pending.get(key)!
-  const promise = (async () => {
-    let answer = ''
-    try {
-      const r = await fetch(
-        'https://api.mymemory.translated.net/get?' +
-          new URLSearchParams({ q, langpair: reverse ? 'en|ro' : 'ro|en' }),
-        { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(7000) },
-      )
-      const data = (await r.json()) as {
-        quotaFinished?: boolean
-        responseStatus: number
-        responseData?: { translatedText: string }
-      }
-      if (data.quotaFinished || Number(data.responseStatus) === 429)
-        throw new Error('Daily limit reached')
-      if (Number(data.responseStatus) === 200) answer = data.responseData?.translatedText || ''
-    } catch (e) {
-      if ((e as Error).message === 'Daily limit reached') throw e
-    }
-    if (!answer)
-      answer = (await post<{ answer: string }>('translate', { q, reverse }, 12000)).answer
-    if (!answer || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(answer))
-      throw new Error('Unavailable')
-    answer = answer
-      .replace(/&quot;/g, '"')
-      .replace(/&#0?39;|&apos;/g, "'")
-      .replace(/&amp;/g, '&')
-      .trim()
-    const store = reverse ? reverseMemo : memo
-    store.set(normalize(q), answer)
-    return answer
-  })()
-  pending.set(key, promise)
-  try {
-    return await promise
-  } finally {
-    pending.delete(key)
-  }
+  return translations.get(q, true)
 }
 export async function translate(q: string) {
-  if (cached(q)) return cached(q)
+  const known = cached(q)
+  if (known) return known
+  const cache = translations
   const result: string[] = []
-  for (const p of chunks(q)) result.push(await ask(p))
-  const text = result.join(' ')
-  memo.set(normalize(q), text)
-  return text
+  for (const piece of chunks(q.trim())) result.push(gloss(piece) || (await cache.get(piece)))
+  return result.join(' ')
 }

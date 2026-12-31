@@ -34,7 +34,7 @@ export const paragraphs = [
   ],
 ]
 export const story = paragraphs.map((p) => p[0]).join('\n\n')
-export function normalize(s: string) {
+export function canonicalText(s: string) {
   return s
     .normalize('NFC')
     .toLocaleLowerCase('ro')
@@ -43,7 +43,9 @@ export function normalize(s: string) {
     .replace(/[’‘]/g, "'")
     .replace(/\s+/gu, ' ')
     .trim()
-    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+}
+export function normalize(s: string) {
+  return canonicalText(s).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
 }
 export const sentences = (s: string) =>
   s

@@ -1,23 +1,20 @@
+import { env } from 'cloudflare:workers'
 import { identity, fail, json } from '../common'
+import { quotaError, unavailable } from '../../translation'
+import { lookup } from './cache'
+
 export async function POST(req: Request) {
-  if (!(await identity(req))) return fail()
+  const owner = await identity(req)
+  if (!owner) return fail()
   const { q, reverse } = (await req.json()) as { q: string; reverse?: boolean }
-  if (typeof q !== 'string' || new TextEncoder().encode(q).length > 500)
+  if (typeof q !== 'string' || !q.trim() || new TextEncoder().encode(q).length > 500)
     return fail('Choose a shorter selection.', 422)
   try {
-    const r = await fetch(
-      'https://api.mymemory.translated.net/get?' +
-        new URLSearchParams({ q, langpair: reverse === true ? 'en|ro' : 'ro|en' }),
-      { signal: AbortSignal.timeout(9000) },
-    )
-    if (!r.ok) throw Error()
-    const data = (await r.json()) as {
-      responseStatus: number
-      responseData?: { translatedText: string }
-    }
-    if (Number(data.responseStatus) !== 200 || !data.responseData?.translatedText) throw Error()
-    return json({ answer: data.responseData.translatedText })
-  } catch {
-    return fail('Translation unavailable. Try again or enter your own translation.', 503)
+    return json(await lookup(env.DB, owner, q, reverse === true))
+  } catch (error) {
+    if ((error as Error).message === quotaError) return fail(quotaError, 429)
+    if ((error as Error).message === unavailable) return fail(unavailable, 503)
+    // The provider may be unreachable from this worker. Keep the existing browser path.
+    return json({ useBrowser: true })
   }
 }

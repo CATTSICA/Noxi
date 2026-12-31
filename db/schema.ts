@@ -10,3 +10,17 @@ export const changes = sqliteTable(
   },
   (t) => [uniqueIndex('owner_key').on(t.owner, t.k), index('owner_rev').on(t.owner, t.rev)],
 )
+
+export const translations = sqliteTable(
+  'translations',
+  {
+    owner: text('owner').notNull(),
+    key: text('cache_key').notNull(),
+    answer: text('answer').notNull(),
+    expires: integer('expires').notNull(),
+  },
+  (t) => [
+    uniqueIndex('translation_lookup').on(t.owner, t.key),
+    index('translation_expiry').on(t.owner, t.expires),
+  ],
+)

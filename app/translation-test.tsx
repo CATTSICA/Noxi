@@ -96,8 +96,8 @@ export function TranslationTest({ page, offset, body, lines, current, at, db, id
         if (!full && !extended && (line.start < selected.start || line.end > selected.end)) continue
         if (!ro) continue
         const en =
-          cached(ro) ||
           db[`word:${normalize(ro)}`]?.en ||
+          cached(ro) ||
           (!extended && saved[i]) ||
           (/\p{L}/u.test(ro) ? await translate(ro) : ro)
         if (!en.trim()) throw Error()

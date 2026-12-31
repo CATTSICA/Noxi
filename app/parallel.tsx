@@ -52,12 +52,13 @@ export function BilingualToggle({
       {confirm && (
         <Dialog title="Read in two languages" close={() => ask(false)}>
           <p>
-            Romanian and English will appear together. Noxi uses saved meanings and its glossary first,
-            then sends untranslated passages on each page you open to MyMemory. English selections may
-            also go there to find a Romanian match.
+            Romanian and English will appear together. Noxi uses saved meanings and its glossary
+            first, then sends untranslated passages on each page you open to MyMemory. English
+            selections may also go there to find a Romanian match.
           </p>
           <p>
-            MyMemory has a daily limit. Noxi keeps translations in this browser so you can reread them.
+            Noxi reuses translations across books and devices for up to 90 days to save your daily
+            MyMemory allowance.
           </p>
           <div className="row end">
             <button className="outline" onClick={() => ask(false)}>
@@ -100,6 +101,7 @@ export function Parallel({
   hidden: boolean
 }) {
   const rows = useMemo(() => passages(lines, text), [lines, text])
+  // Continue to read pages stored by earlier versions. New results are cached by text.
   const key = 'lumi-parallel-v1:' + id + ':' + page
   const [stacked, stack] = useState(() => window.matchMedia('(max-width: 580px)').matches)
   const [values, set] = useState<Record<number, string>>(() => {
@@ -124,19 +126,7 @@ export function Parallel({
       .then((en) => {
         if (!active) return
         if (!en.trim()) throw Error()
-        const result = { ...values, [missing]: en }
-        set(result)
-        try {
-          // Limit the page cache to leave space for unsynced vocabulary and notes.
-          const index = 'lumi-parallel-recent'
-          const recent: string[] = JSON.parse(localStorage.getItem(index) || '[]').filter(
-            (k: unknown) => typeof k === 'string' && k.startsWith('lumi-parallel-v1:') && k !== key,
-          )
-          recent.push(key)
-          while (recent.length > 60) localStorage.removeItem(recent.shift()!)
-          localStorage.setItem(index, JSON.stringify(recent))
-          localStorage.setItem(key, JSON.stringify(result))
-        } catch {}
+        set((previous) => ({ ...previous, [missing]: en }))
       })
       .catch((e) => {
         if (active)
@@ -177,8 +167,8 @@ export function Parallel({
       </div>
       {!hidden && (
         <div lang="en" className="lookupHelp">
-          Tap an English word to find it in Romanian. Drag across a phrase or tap the first word, choose{' '}
-          <b>Phrase</b> and tap the last.
+          Tap an English word to find it in Romanian. Drag across a phrase or tap the first word,
+          choose <b>Phrase</b> and tap the last.
         </div>
       )}
       {lookup.toolbar}
