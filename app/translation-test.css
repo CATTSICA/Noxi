@@ -110,16 +110,98 @@ dialog:has(.testBody) {
   color: var(--deep);
 }
 .wordInfo {
-  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   margin-top: 3px;
+}
+.wordInfo:empty {
+  display: none;
+}
+.nounGender {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nounGender span {
+  color: var(--deep);
+  background: var(--wash);
+  border-radius: 20px;
+  padding: 2px 9px;
+  font-weight: 600;
+}
+.forms {
+  min-width: 0;
+  margin-left: auto;
+}
+.forms[open],
+.nounGender ~ .forms,
+.forms + .forms {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.forms[open] summary,
+.nounGender ~ .forms summary,
+.forms + .forms summary {
+  justify-content: space-between;
+}
+.forms summary::-webkit-details-marker {
+  display: none;
+}
+.forms summary:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 3px;
+}
+.tenseName {
+  margin-top: 12px;
+  color: var(--deep);
+  font-weight: 650;
+}
+.grammarSelect {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+.grammarSelect select {
+  width: 100%;
+  appearance: none;
+  padding: 7px 28px 7px 9px;
+  color: var(--ink);
+  background: var(--surface, white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-overflow: ellipsis;
+  font-weight: 550;
+}
+.grammarSelect svg {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.verbExplorer .infinitive {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.infinitive strong {
+  font: 650 1.12rem/1.4 var(--serif);
+}
+@media (max-width: 860px) {
+  .side.open:has(.forms[open]) {
+    max-height: 72dvh;
+  }
 }
 .definition .wordInfo {
   margin-top: 12px;
 }
 .forms summary {
-  position: absolute;
-  right: 0;
-  top: 0;
+  min-height: 28px;
   cursor: pointer;
   display: flex;
   align-items: center;

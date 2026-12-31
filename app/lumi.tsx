@@ -757,7 +757,7 @@ function Vocabulary(p: Shared) {
             <h3 className="wrap">{edit.text}</h3>
             <AudioPrompt variant="word" text={edit.text} />
           </div>
-          <WordInfo text={edit.text} counts={p.encounters} />
+          <WordInfo text={edit.text} counts={p.encounters} context={edit.context} english={edit.en} />
           <label className="field">
             English
             <input

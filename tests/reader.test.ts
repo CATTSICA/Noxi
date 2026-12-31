@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { conjugations, matches, selectedTense, type Entry } from '../app/grammar'
 import { grade } from '../app/grading'
 import { paragraphs } from '../app/story'
 import { encounterCounts } from '../app/encounters'
@@ -60,9 +61,82 @@ test('word forms include feminine input, irregular adjectives, nouns and verbs',
     ['cărțile', ['f', 'carte', 'cărți']],
     ['mergeți', ['verb', 'merge', 'merg', 'mergi', 'merge', 'mergem', 'mergeți', 'merg']],
   ] as const) {
-    const table: string[][] = JSON.parse(
-      readFileSync('public/forms/' + word.charCodeAt(0) + '.json', 'utf8'),
+    assert.ok(
+      lookup(word).some((row) => expected.every((v, i) => [row.kind, ...row.forms][i] === v)),
     )
-    assert.ok(table.some((row) => row.includes(word) && expected.every((v, i) => row[i] === v)))
   }
+})
+
+function lookup(word: string, english = '', context = '') {
+  const code = word.split(' ').at(-1)!.charCodeAt(0)
+  const rows: Entry[] = JSON.parse(readFileSync('public/forms/' + code + '.json', 'utf8'))
+  return matches(rows, word, context, english)
+}
+test('inflected nouns and homographs show the appropriate gender', () => {
+  assert.equal(lookup('câinele')[0].kind, 'm')
+  assert.equal(lookup('cărțile')[0].kind, 'f')
+  assert.equal(lookup('orașului')[0].kind, 'n')
+  assert.equal(lookup('soarele', 'the sun')[0].kind, 'm')
+  assert.equal(lookup('măr', 'apple')[0].kind, 'n')
+  assert.equal(lookup('măr', 'apple tree')[0].kind, 'm')
+  assert.deepEqual(
+    lookup('măr').map((r) => r.kind),
+    ['m', 'n'],
+  )
+  assert.deepEqual(
+    lookup('sare', 'jumps, salt', all[7].ro).map((r) => r.kind),
+    ['verb'],
+  )
+})
+test('conjugations follow the six grammatical persons, including irregular tenses', () => {
+  const entry = lookup('ești')[0]
+  assert.equal(entry.forms[0], 'fi')
+  const rows = conjugations(entry)
+  assert.deepEqual(rows[0].values, ['sunt', 'ești', 'este', 'suntem', 'sunteți', 'sunt'])
+  assert.deepEqual(rows.find((t) => t.name === 'Compound past')?.values, [
+    'am fost',
+    'ai fost',
+    'a fost',
+    'am fost',
+    'ați fost',
+    'au fost',
+  ])
+  assert.deepEqual(rows.find((t) => t.name === 'Present subjunctive')?.values, [
+    'să fiu',
+    'să fii',
+    'să fie',
+    'să fim',
+    'să fiți',
+    'să fie',
+  ])
+  assert.equal(rows.find((t) => t.name === 'Future')?.values[5], 'vor fi')
+  assert.equal(lookup('are')[0].forms[0], 'avea')
+  assert.equal(lookup('merg')[0].forms[0], 'merge')
+  assert.equal(lookup('a citi')[0].forms[0], 'citi')
+})
+test('preselects the matching tense for a given form, including explicit auxiliaries', () => {
+  for (const [word, context, expected] of [
+    ['prindă', 'să prindă viață', 'Present subjunctive'],
+    ['mergeam', 'Mergeam acasă.', 'Imperfect'],
+    ['mers', 'Am mers la școală.', 'Compound past'],
+    ['voi citi', '', 'Future'],
+    ['am făcut', '', 'Compound past'],
+    ['citisem', '', 'Pluperfect'],
+    ['aș fi mers', '', 'Past conditional'],
+  ]) {
+    const verb = lookup(word).find((v) => v.verb)!
+    assert.equal(conjugations(verb)[selectedTense(verb, word, context)].name, expected)
+  }
+})
+test('impersonal verbs only supply valid forms', () => {
+  const tenses = conjugations(lookup('plouă').find((v) => v.verb)!)
+  assert.deepEqual(tenses[0].values.filter(Boolean), ['plouă'])
+  assert.deepEqual(tenses.find((t) => t.name === 'Future')?.values.filter(Boolean), ['va ploua'])
+  assert.ok(!tenses.some((t) => t.name === 'Imperative'))
+})
+test('a compound verb in context outranks an unrelated noun sense', () => {
+  assert.deepEqual(
+    lookup('citit', 'read', 'Am citit o carte.').map((r) => r.kind),
+    ['verb'],
+  )
 })

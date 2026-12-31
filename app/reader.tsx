@@ -871,7 +871,7 @@ export default function Reader(p: Props) {
                       </button>
                     </div>
                   )}
-                  {canSee && !mode && <WordInfo text={sel.q} counts={p.encounters} />}
+                  {canSee && !mode && <WordInfo text={sel.q} counts={p.encounters} context={sel.context} english={label} />}
                   <div className="selectiontools row">
                     <button
                       className="link"
