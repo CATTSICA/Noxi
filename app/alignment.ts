@@ -3,7 +3,7 @@ import { parsePage, cached, reverseTranslate, type Store, type Word, type Line }
 
 // Hand-aligned word groups for the included parallel story. Each entry corresponds
 // to one English token and points at one or more original Romanian word indices.
-const storyLinks: (number | number[])[][] = [
+export const storyLinks: (number | number[])[][] = [
   [0, 1, 3, [4, 5], 2, 6, 7, 8, 8, [9, 10], 11, 12, 13, 13, 14, 15, 15, 16, 17, [18, 19], [18, 19], 19],
   [
     0,

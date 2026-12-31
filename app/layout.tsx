@@ -6,6 +6,7 @@ import './library.css'
 import './dark.css'
 import './study.css'
 import './books.css'
+import './translation-test.css'
 export const metadata: Metadata = {
   title: 'Lumi · Romanian Reader',
   description: 'Read in Romanian, learn new words and review them in your own library.',

@@ -1,0 +1,182 @@
+.studyActions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studyActions .testLaunch {
+  color: var(--deep);
+  background: var(--wash);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  min-height: 36px;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.studyActions .testLaunch:hover {
+  border-color: var(--purple);
+}
+dialog:has(.testBody) {
+  width: min(94%, 700px);
+}
+.testBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.testBody h3 {
+  font: 650 0.95rem/1.5 var(--sans);
+  margin-bottom: 6px;
+}
+.testBody small,
+.wordInfo {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.testBody .primary {
+  min-height: 44px;
+}
+.testSelect {
+  position: relative;
+}
+.testSelect select {
+  border: 1px solid var(--line);
+  padding: 10px 38px 10px 12px;
+  border-radius: 10px;
+  width: 100%;
+  appearance: none;
+  background: var(--surface, white);
+  text-overflow: ellipsis;
+  font-size: 0.925rem;
+}
+.testSelect svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.testSource,
+.markedText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.85;
+}
+.testSource {
+  padding: 14px 16px;
+  background: var(--bg);
+  border-radius: 12px;
+  font: 500 1.115rem/1.75 var(--serif);
+  max-height: 30dvh;
+  overflow-y: auto;
+}
+.testScore {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  font-size: 0.92rem;
+  color: var(--deep);
+  background: var(--wash);
+  border-radius: 14px;
+  padding: 14px 18px;
+}
+.testScore strong {
+  font: 650 2.2rem/1 var(--serif);
+}
+.markedText mark {
+  color: #962e34;
+  background: #ffe4e4;
+  padding: 1px 3px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+}
+.markedText.reference mark {
+  color: #176345;
+  background: #d7f5e5;
+}
+.markedText sup {
+  padding-inline: 3px 1px;
+  font: bold 0.75rem/1 var(--sans);
+}
+.testBody ol {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+.testBody li {
+  padding: 5px 0 5px 4px;
+  overflow-wrap: anywhere;
+}
+.testBody li::marker {
+  font-weight: bold;
+  color: var(--deep);
+}
+.wordInfo {
+  position: relative;
+  margin-top: 3px;
+}
+.definition .wordInfo {
+  margin-top: 12px;
+}
+.forms summary {
+  position: absolute;
+  right: 0;
+  top: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 650;
+  color: var(--purple);
+}
+.forms[open] summary svg {
+  transform: rotate(180deg);
+}
+.forms > div {
+  padding: 12px 14px;
+  margin-top: 10px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.forms strong,
+.forms dd {
+  color: var(--ink);
+}
+.forms dl {
+  margin: 5px 0 10px;
+}
+.forms dl div {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.forms dd {
+  font: 500 1rem/1.4 var(--serif);
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.forms .originalForm {
+  font-weight: 700;
+  color: var(--deep);
+}
+.forms a {
+  font-size: 0.8rem;
+  color: inherit;
+}
+@media (max-width: 600px) {
+  .studyActions .tool {
+    padding-inline: 10px;
+    font-size: 0.85rem;
+    gap: 5px;
+  }
+  .testScore {
+    padding: 14px;
+    gap: 12px;
+  }
+  .testScore strong {
+    font-size: 1.8rem;
+  }
+}

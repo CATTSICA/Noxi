@@ -7,7 +7,7 @@ import { Dialog } from './lumi'
 import { useEnglishLookup } from './english-lookup'
 
 // Keep original offsets so that the reader’s word selections and bookmarks never change.
-function passages(lines: Line[], text: string) {
+export function passages(lines: Line[], text: string) {
   const rows: Line[] = []
   for (const line of lines) {
     if (line.end - line.start < 340) {

@@ -1,0 +1,12 @@
+Romanian word forms © English Wiktionary contributors, licensed under CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+https://en.wiktionary.org/wiki/Category:Romanian_lemmas
+
+Derived from the English Wiktionary 2026-10-01 dump, extracted with Wiktextract
+by Tatu Ylönen and contributors, distributed by https://kaikki.org/dictionary/Romanian/
+https://github.com/tatuylonen/wiktextract
+
+Lumi filters and reorganizes inflection tables, normalizes spelling and groups
+inflected forms for lookup. The resulting data files are shared under CC BY-SA 4.0.
+For individual revision histories, see https://en.wiktionary.org/wiki/ followed by
+the Romanian headword and select "View history".

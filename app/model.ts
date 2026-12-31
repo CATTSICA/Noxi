@@ -25,6 +25,7 @@ export type Position = { page: number; at: number; label: string; when: number }
 export type Activity = { seconds: number; reviews: number; reviewTime?: number }
 export type Shelf = { folder: string; tags: string[] }
 export type Store = {
+  [x: `seen:${string}`]: Record<string, number> | undefined
   [x: `folder:${string}`]: string | undefined
   [x: `shelf:${string}`]: Shelf | undefined
   'prefs:libraryOrder'?: string
@@ -79,7 +80,7 @@ export const regex = /[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)*/gu
 export type Word = { raw: string; key: string; start: number; end: number; s: number }
 export type Line = { start: number; end: number; words: Word[] }
 export type Selection = { start: number; end: number; q: string; context: string }
-export function splitPages(body: string) {
+export function splitPages(body: string, starts?: number[]) {
   const pages: string[] = []
   let offset = 0
   while (offset < body.length) {
@@ -93,7 +94,10 @@ export function splitPages(body: string) {
       if (stop > 0) limit = offset + stop + 1
     }
     const p = body.slice(offset, limit).trim()
-    if (p) pages.push(p)
+    if (p) {
+      starts?.push(body.indexOf(p, offset))
+      pages.push(p)
+    }
     offset = limit
   }
   return pages

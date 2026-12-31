@@ -1,4 +1,7 @@
 'use client'
+import { WordInfo } from './word-info'
+import { useEncounters } from './encounters'
+import { TranslationTest } from './translation-test'
 import { AudioPrompt } from './audio-prompt'
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import {
@@ -81,7 +84,10 @@ export default function Reader(p: Props) {
   const id = book.id,
     starter = id === 'cluj',
     initial = useRef(p.start || db[`pos:${id}`])
-  const pages = useMemo(() => splitPages(body), [body])
+  const { pages, starts } = useMemo(() => {
+    const starts: number[] = []
+    return { pages: splitPages(body, starts), starts }
+  }, [body])
   const [page, setPage] = useState(Math.min(initial.current?.page || 0, pages.length - 1))
   const current = pages[page] || ''
   const { lines, words: tokens, pick } = useMemo(() => parsePage(current), [current])
@@ -132,6 +138,7 @@ export default function Reader(p: Props) {
   const whole = first && last ? pick(first.start, last.start, true) : null
   const [position, setPosition] = useState(page + 1)
   const [small, mobile] = useState(false)
+  const encounter = useEncounters(p.cloud, page, tokens, bilingual, small && panel)
   useEffect(() => {
     const media = window.matchMedia('(max-width: 860px)')
     const change = () => mobile(media.matches)
@@ -242,6 +249,7 @@ export default function Reader(p: Props) {
       toast('Choose up to 3,200 characters at a time.')
       return
     }
+    encounter(selection.start, selection.end)
     select(selection)
     begin(null)
     edit(false)
@@ -646,7 +654,11 @@ export default function Reader(p: Props) {
                 Romanian <i /> {total.toLocaleString('en-GB')} words <i /> <Clock3 />
                 {Math.max(1, Math.ceil(total / 150))} min read
               </div>
-              <BilingualToggle on={bilingual} toggle={() => dual(!bilingual)} starter={starter} />
+              <div className="row studyActions">
+                <BilingualToggle on={bilingual} toggle={() => dual(!bilingual)} starter={starter} />
+                <TranslationTest key={page} page={page} lines={lines} current={current}
+                  at={sel?.start ?? spot ?? 0} db={db} id={id} body={body} offset={starts[page]} />
+              </div>
             </div>
             <div
               className={'prose ' + (serif ? 'serif' : '')}
@@ -859,6 +871,7 @@ export default function Reader(p: Props) {
                       </button>
                     </div>
                   )}
+                  {canSee && !mode && <WordInfo text={sel.q} counts={p.encounters} />}
                   <div className="selectiontools row">
                     <button
                       className="link"

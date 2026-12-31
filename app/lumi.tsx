@@ -46,6 +46,8 @@ import {
   type Position,
 } from './model'
 import Reader from './reader'
+import { WordInfo } from './word-info'
+import { encounterCounts } from './encounters'
 import { ExportWords } from './vocab-export'
 import { PracticeCard, ModePicker } from './practice'
 import { useStudyClock, type Track } from './study-clock'
@@ -262,6 +264,7 @@ export function useHotkeys(choose: (n: number) => void, esc?: () => void) {
   }, [choose, esc])
 }
 export type Shared = {
+  encounters: Map<string, number>
   cloud: Cloud
   book: Doc
   books: Doc[]
@@ -377,7 +380,9 @@ export default function ReaderApp({ owner }: { owner: string }) {
     }
     return earned
   }
+  const encounters = useMemo(() => encounterCounts(db), [db])
   const shared = {
+    encounters,
     cloud,
     book,
     books,
@@ -704,9 +709,12 @@ function Vocabulary(p: Shared) {
           </div>
           {rows.map((w) => (
             <div className="vrow" key={normalize(w.text)}>
-              <button className="term" onClick={() => select(w)}>
-                {w.text}
-              </button>
+              <div>
+                <button className="term" onClick={() => select(w)}>
+                  {w.text}
+                </button>
+                <WordInfo text={w.text} counts={p.encounters} compact />
+              </div>
               <span>{w.en || 'Add translation'}</span>
               <label className={'selectlevel l' + w.level}>
                 <i className="leveldot" />
@@ -749,6 +757,7 @@ function Vocabulary(p: Shared) {
             <h3 className="wrap">{edit.text}</h3>
             <AudioPrompt variant="word" text={edit.text} />
           </div>
+          <WordInfo text={edit.text} counts={p.encounters} />
           <label className="field">
             English
             <input

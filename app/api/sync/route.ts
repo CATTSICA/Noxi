@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     rows.some(
       (r) =>
         typeof r.k !== 'string' ||
-        !/^(word|xp|pos|note|mark|current|activity|example|prefs|folder|shelf):/.test(r.k) ||
+        !/^(word|seen|xp|pos|note|mark|current|activity|example|prefs|folder|shelf):/.test(r.k) ||
         r.k.length > 5000 ||
         typeof r.stamp !== 'number' ||
         JSON.stringify(r.data)?.length > 100000 ||
