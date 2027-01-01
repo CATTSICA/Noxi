@@ -591,7 +591,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
           ) : !body ? (
             <LoadingPage reader>Opening text…</LoadingPage>
           ) : (
-            <Reader key={book.id + doc.launch} {...shared} body={body} start={doc.pos} />
+            <Reader key={book.id + doc.launch} {...shared} app={app} manageOffline={() => showAppPanel(true)} body={body} start={doc.pos} />
           )
         ) : screen === 'Library' ? (
           <LibraryPage {...shared} folder={folder} setFolder={setFolder} />

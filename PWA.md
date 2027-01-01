@@ -8,6 +8,12 @@ Open [Noxi](https://lumi-lectura-r7v2.awakemap2048.chatgpt.site/) in Edge or Chr
 
 The Home Screen version uses the same server as Windows. You can install it without Xcode, a Mac or an Apple developer membership. For the separate native project see [ios/README.md](ios/README.md).
 
+## Touch reading
+
+Swipe left across a multi-page text to advance or right to go back, including in Focus mode. Start away from the screen edge. You can also use the page buttons. On a narrow screen, pull down the handle above a translation or tap it to dismiss the panel before swiping. The reading panel stays beside the book on a wider iPad. Page and panel animations follow Reduce Motion.
+
+Tap **Save offline** in the reader to download the open book. **On device** opens your downloads. For earlier downloads, use the circular refresh button beside the title while online to add the latest chapter list. This replaces the local copy after the update succeeds. Offline, use the chapter menu when available or enter a page and tap **Go**.
+
 ## Install on each Apple device
 
 1. After publication, open [Noxi](https://lumi-lectura-r7v2.awakemap2048.chatgpt.site/) in Safari and sign in.
@@ -37,4 +43,4 @@ Downloads and saved meanings are readable by anyone using this unlocked app offl
 
 ## Development
 
-On Node 24, run `node --test tests/pwa.test.mjs` to exercise the manifest, static offline resources, network fallback, device queue and offline interactions with simulated browser interfaces. Use the existing dependency installation and production build steps before deployment. Increment the cache version in public/sw.js when changing the offline HTML, CSS, script or icon. The service worker caches only those public resources. It never saves authenticated HTML or API responses in its cache.
+On Node 24, run `node --import tsx --test tests/pwa.test.mjs` to exercise the manifest, static offline resources, network fallback, device queue and offline interactions with simulated browser interfaces. Use the existing dependency installation and production build steps before deployment. Increment the cache version in public/sw.js when changing the offline HTML, CSS, script or icon. The service worker caches only those public resources. It never saves authenticated HTML or API responses in its cache.

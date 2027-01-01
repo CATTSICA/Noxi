@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownToLine, Check, ChevronRight, Smartphone, Trash2 } from 'lucide-react'
+import { ArrowDownToLine, Check, ChevronRight, RefreshCw, Smartphone, Trash2 } from 'lucide-react'
 import type { Book } from './model'
 import type { Cloud } from './sync'
 import { releaseDevice } from './reminder-client'
@@ -125,15 +125,16 @@ export function usePWA(owner: string, cloud: Cloud) {
     try { await prompt.prompt(); await prompt.userChoice } catch { /* Manual instructions stay visible. */ }
   }
   const busy = useRef(false)
-  async function change(book?: Book) {
-    if (busy.current) return
+  async function change(book?: Book, action?: { text?: string }) {
+    if (busy.current) throw Error('Another download is in progress')
     busy.current = true
     try {
       if (!book) return setSaved(await updateShelf(owner, cloud.cache.current, { clear: true }))
-      if (saved.includes(book.id))
+      if (!action && saved.includes(book.id))
         return setSaved(await updateShelf(owner, cloud.cache.current, { remove: book.id }))
-      let body = story
-      if (book.id !== 'cluj') {
+      const loadedText = action?.text
+      let body = loadedText ?? story
+      if (loadedText === undefined && book.id !== 'cluj') {
         const res = await fetch('/api/books?id=' + encodeURIComponent(book.id), {
           headers: { 'x-noxi-account': encodeURIComponent(owner) },
           cache: 'no-store', signal: AbortSignal.timeout(30000),
@@ -151,7 +152,7 @@ export function usePWA(owner: string, cloud: Cloud) {
   }
 }
 
-type PWA = ReturnType<typeof usePWA>
+export type PWA = ReturnType<typeof usePWA>
 export function AppLink({ app, open }: { app: PWA; open(): void }) {
   if (app.native) return null
   return (
@@ -168,13 +169,13 @@ export function AppSettings({ app, books }: { app: PWA; books: Book[] }) {
   const [busy, setBusy] = useState('')
   const [message, say] = useState('')
   const [confirm, ask] = useState(false)
-  async function change(b?: Book) {
+  async function change(b?: Book, refresh = false) {
     setBusy(b?.id || '*')
     say('')
     ask(false)
     try {
-      await app.change(b)
-      say(!b ? 'Offline copies cleared.' : app.saved.includes(b.id)
+      await app.change(b, refresh ? {} : undefined)
+      say(!b ? 'Offline copies cleared.' : refresh ? 'Updated this download and its chapters.' : app.saved.includes(b.id)
         ? 'Offline copy removed. Your library is unchanged.' : 'Saved on this device.')
     } catch { say('Couldn’t update this device. Check your connection and free space, then try again.') }
     finally { setBusy('') }
@@ -212,6 +213,9 @@ export function AppSettings({ app, books }: { app: PWA; books: Book[] }) {
           return (
             <div className="appBook" key={b.id}>
               <span lang="ro">{b.title}{saved && <small lang="en"><Check /> On device</small>}</span>
+              {saved && <button className="icon refreshBook" aria-label={'Update download · ' + b.title}
+                title="Update download and chapters" disabled={!!busy || !app.online || !app.available}
+                onClick={() => change(b, true)}><RefreshCw /></button>}
               <button className={saved ? 'link' : 'outline'} disabled={!!busy || (!saved && (!app.online || !app.available))}
                 aria-label={(saved ? 'Remove offline copy of ' : 'Save offline · ') + b.title}
                 onClick={() => change(b)}>

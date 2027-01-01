@@ -7,6 +7,7 @@
   <title>Noxi · Offline reading</title>
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/offline.css">
+  <script defer src="/reader-touch.js"></script>
   <script defer src="/offline-reader.js"></script>
 </head>
 <body>
@@ -36,7 +37,17 @@
     </section>
     <article hidden>
       <h1 id="title" lang="ro" tabindex="-1"></h1>
-      <p id="page"></p>
+      <label id="contents" hidden>Chapters
+        <select id="chapters" lang="ro" aria-label="Chapters"></select>
+      </label>
+      <div class="bar" id="location">
+        <p id="page" role="status"></p>
+        <form id="jump" hidden>
+          <input id="number" aria-label="Page number" type="number" inputmode="numeric" min="1" required>
+          <button type="submit">Go</button>
+        </form>
+      </div>
+      <progress id="progress" aria-label="Book page"></progress>
       <div id="prose" lang="ro"></div>
       <div class="bar">
         <button id="previous">‹ Previous</button>

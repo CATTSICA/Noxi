@@ -124,3 +124,167 @@ html[data-installed] .shell .loadingNoxi .loadingCat {
   .noxiTransfer img { flex: none; border-radius: 10px; }
   .noxiTransfer p { margin: 6px 0 0; line-height: 1.5; }
 }
+
+/* Page tools remain available to keyboard and switch-control readers. */
+.pageTools, .pageTools > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.pageTools {
+  margin: 0 0 1.2rem;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.turnTip { display: none; }
+@media (any-pointer: coarse) and (min-width: 460px) {
+  .turnTip { display: inline; font-weight: 400; }
+}
+@media (any-pointer: coarse) and (max-width: 459px) {
+  .pageTools > div { align-items: start; flex-direction: column; gap: 0; }
+  .turnTip { display: inline; font-weight: 400; font-size: .8rem; }
+}
+.pageTools progress {
+  display: block;
+  flex-basis: 100%;
+  width: 100%;
+  height: 4px;
+  margin-top: 5px;
+  border: 0;
+  border-radius: 6px;
+  appearance: none;
+  background: var(--line);
+  overflow: hidden;
+  accent-color: var(--purple);
+}
+.pageTools progress::-webkit-progress-bar { background: var(--line); }
+.pageTools progress::-webkit-progress-value { background: var(--purple); border-radius: 6px; }
+.saveReading {
+  margin-left: auto;
+  min-height: 44px;
+  gap: 6px;
+  padding-inline: 8px;
+  color: var(--deep);
+  border-radius: 12px;
+}
+.saveReading svg { width: 18px; height: 18px; }
+.saveReading:is(:focus-visible,:hover) { background: var(--wash); }
+.prose[data-page-swipe] { touch-action: pan-y pinch-zoom; }
+.side .sheetHandle {
+  touch-action: none;
+  cursor: grab;
+  background: var(--surface, white);
+  width: 100%;
+  min-height: 30px;
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.sheetHandle::before {
+  content: '';
+  border-radius: 5px;
+  background: var(--muted);
+  opacity: .48;
+  width: 38px;
+  height: 5px;
+}
+.sheetHandle:active { cursor: grabbing; }
+.side:has(.sheetHandle) .translation { padding-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .prose[data-turn='next'] { animation: turnNext .21s var(--noxi-ease); }
+  .prose[data-turn='previous'] { animation: turnPrevious .21s var(--noxi-ease); }
+  @keyframes turnNext { from { opacity: .35; transform: translateX(16px); } }
+  @keyframes turnPrevious { from { opacity: .35; transform: translateX(-16px); } }
+  .side.open:has(.sheetHandle) { animation: openSheet .23s var(--noxi-ease); }
+  .side:has(.sheetHandle):not([data-dragging]) { transition: translate .18s ease-out; }
+  @keyframes openSheet { from { opacity: .45; transform: translateY(28px); } }
+  .pageTools progress::-webkit-progress-value { transition: width .22s ease-out; }
+  html[data-installed] .top nav button svg { transition: transform .18s var(--noxi-ease); }
+  html[data-installed] .top nav button:active svg { transform: scale(.88); }
+}
+html[data-installed] .toolbar { top: env(safe-area-inset-top); }
+html[data-installed] :is(.pagination button, .focusPages button, .tool, .side .icon, .transheader) {
+  min-height: 44px;
+}
+@media (max-width: 743px) {
+  html[data-installed] .side.open {
+    padding-inline: max(4%, env(safe-area-inset-left)) max(4%, env(safe-area-inset-right));
+    border-radius: 24px 24px 0 0;
+    background: var(--surface, white);
+  }
+  html[data-installed] .side.open:not(.withnotes) { max-height: min(57dvh, 500px); }
+  html[data-installed] main.shell:has(.side.open):not(:has(.focusReader)) {
+    padding-bottom: calc(67dvh + 92px + env(safe-area-inset-bottom));
+  }
+  html[data-installed] .textbody { padding-inline: clamp(14px, 4.5vw, 26px); }
+  html[data-installed] .side .level { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+  html[data-installed] .toolbar .tools { gap: 4px; }
+}
+@media (min-width: 861px) and (max-width: 1100px) {
+  html[data-installed] .top nav {
+    position: fixed;
+    inset: auto 0 0;
+    height: calc(68px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    padding: 0 max(3%, env(safe-area-inset-left)) env(safe-area-inset-bottom) max(3%, env(safe-area-inset-right));
+    z-index: 25;
+  }
+  html[data-installed] .top nav button {
+    flex-direction: column;
+    flex: 1;
+    gap: 4px;
+    font-size: .875rem;
+  }
+  html[data-installed] .top nav button svg:not([size]) { display: block; width: 22px; height: 22px; }
+  html[data-installed] main.shell:not(:has(.focusReader)) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  html[data-installed] :is(.toast,.rangebar,.lookupBar) { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 744px) and (max-width: 1100px) {
+  html[data-installed] .readergrid:not(.focusReader) .side {
+    top: calc(var(--reader-tools) + env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--reader-tools) - 84px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  }
+}
+@media (max-width: 1100px) {
+  html[data-installed] .top nav {
+    gap: 0;
+    background: var(--surface, white);
+    box-shadow: 0 -3px 22px #2217370a;
+  }
+  @supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+    html[data-installed] .top nav {
+      background: color-mix(in srgb, var(--surface, white) 90%, transparent);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+    }
+  }
+  html[data-installed] .top nav button.active::after { display: none; }
+  html[data-installed] .top nav button { isolation: isolate; }
+  html[data-installed] .top nav button.active::before {
+    content: '';
+    position: absolute;
+    inset: 5px 2px;
+    background: var(--wash);
+    border-radius: 16px;
+    z-index: -1;
+  }
+  html[data-installed] .top nav button.active { color: var(--deep); }
+}
+.appBook > span { flex: 1; min-width: 0; }
+.appBook .refreshBook { width: 44px; height: 44px; color: var(--deep); }
+@media (max-width: 440px) {
+  .appBook { flex-wrap: wrap; gap: 4px 8px; }
+  .appBook > span { flex-basis: 100%; }
+  .appBook button { max-width: 100%; }
+}
+@media (max-height: 460px) and (max-width: 1100px) {
+  html[data-installed] .toolbar { position: relative; top: auto; }
+  html[data-installed] .readergrid:not(.focusReader) .side {
+    top: auto;
+    max-height: calc(100dvh - 90px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  }
+}

@@ -96,14 +96,23 @@
     find('#answer').textContent = word + ' · ' + (note(word) || 'Connect to look up this word.')
     meaning.hidden = false
   }
-  function draw(target, at = 0) {
+  function draw(target, at = 0, direction = 0) {
     clearTimeout(scrollTimer)
     scrollTimer = null
     drawing = true
     clearSelection()
     page = Math.max(0, Math.min(pages.length - 1, target))
     find('#title').textContent = book.title
-    find('#page').textContent = 'Page ' + (page + 1) + ' of ' + pages.length + ' · Tap a word for saved meanings.'
+    find('#page').textContent = 'Page ' + (page + 1) + ' of ' + pages.length
+    find('#progress').max = pages.length
+    find('#progress').value = page + 1
+    find('#jump').hidden = find('#progress').hidden = pages.length < 2
+    find('#number').max = pages.length
+    find('#number').value = page + 1
+    if (pages.length > 1) prose.dataset.pageSwipe = String(page)
+    else delete prose.dataset.pageSwipe
+    const chapter = book.contents?.findLast(c => c.page <= page)
+    find('#chapters').value = String(chapter?.page ?? 0)
     find('#previous').disabled = page === 0
     find('#next').disabled = page === pages.length - 1
     find('#mark').textContent = get('mark:' + book.id) ? 'Move bookmark' : 'Bookmark'
@@ -136,6 +145,10 @@
     find('#title').focus({ preventScroll: true })
     const anchor = at && Number.isSafeInteger(at) && find('[data-at="' + at + '"]')
     window.scrollTo(0, anchor ? window.scrollY + anchor.getBoundingClientRect().top - find('header').offsetHeight - 20 : 0)
+    if (direction && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      prose.animate?.([{ opacity: .35, transform: 'translateX(' + direction * 16 + 'px)' },
+        { opacity: 1, transform: 'none' }], { duration: 210, easing: 'ease-out' })
+    }
     remember(anchor ? at : 0)
     requestAnimationFrame(() => requestAnimationFrame(() => { drawing = false }))
   }
@@ -144,8 +157,22 @@
       if (localStorage.getItem(ownerKey) !== owner) return lock()
       const saved = await read('text:' + item.id)
       if (!saved?.length) throw Error()
+      if (localStorage.getItem(ownerKey) !== owner) return lock()
       book = item
       pages = saved
+      const menu = find('#chapters')
+      menu.replaceChildren()
+      find('#contents').hidden = !item.contents?.length
+      if (item.contents?.length) {
+        const chapters = item.contents[0].page === 0 ? item.contents :
+          [{ page: 0, title: item.title }, ...item.contents]
+        for (const chapter of chapters) {
+          const option = el('option')
+          option.value = String(chapter.page)
+          option.textContent = chapter.title
+          menu.append(option)
+        }
+      }
       session = crypto.randomUUID()
       lastActive = lastTick = Date.now()
       elapsed = 0
@@ -197,6 +224,7 @@
     owner = ''
     pending = {}
     prose.replaceChildren()
+    find('#chapters').replaceChildren()
     find('#title').textContent = find('#answer').textContent = ''
     showShelf()
     status.textContent = 'Account changed. Reopen Noxi online.'
@@ -289,8 +317,20 @@
   find('#retry').onclick = () => reconnect(true)
   find('#back').onclick = find('#shelf').onclick = showShelf
   find('#close').onclick = clearSelection
-  find('#previous').onclick = () => draw(page - 1)
-  find('#next').onclick = () => draw(page + 1)
+  function go(target) {
+    if (!book || !Number.isInteger(target) || target < 0 || target >= pages.length || target === page) return
+    draw(target, 0, Math.sign(target - page))
+  }
+  find('#previous').onclick = () => go(page - 1)
+  find('#next').onclick = () => go(page + 1)
+  find('#chapters').onchange = e => go(Number(e.target.value))
+  find('#jump').onsubmit = e => {
+    e.preventDefault()
+    go(Number(find('#number').value) - 1)
+  }
+  document.addEventListener('noxi:turn', e => {
+    if (e.target === prose) go(page + e.detail)
+  })
   function saveBookmark() {
     stopScroll()
     change('mark:' + book.id, position())

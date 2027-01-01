@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { offlineCopy } from '../app/offline.ts'
 import { waiting, travelKey } from '../app/offline-queue.ts'
 
 const asset = path => readFileSync(new URL('../public/' + path, import.meta.url))
@@ -22,7 +23,7 @@ function worker(badHTML = false) {
   const events = {}, cached = new Map(), removed = []
   const self = { location: { origin }, addEventListener: (key, fn) => { events[key] = fn }, clients: { claim() {} } }
   const caches = {
-    keys: async () => ['other', 'noxi-shell-v0', 'noxi-shell-v2'],
+    keys: async () => ['other', 'noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3'],
     delete: key => removed.push(key),
     open: async () => ({
       put: (url, res) => cached.set(url, res),
@@ -50,13 +51,13 @@ function worker(badHTML = false) {
   return { run, cached, removed }
 }
 
-test('cache is limited to the four public resources and upgrades leave other caches alone', async () => {
+test('cache is limited to the five public resources and upgrades leave other caches alone', async () => {
   const { run, cached, removed } = worker()
   await run('install')
   await run('activate')
-  assert.deepEqual(removed, ['noxi-shell-v0'])
+  assert.deepEqual(removed, ['noxi-shell-v0', 'noxi-shell-v2'])
   assert.deepEqual([...cached.keys()].map(k => new URL(k).pathname).sort(),
-    ['/favicon.svg', '/offline-reader.js', '/offline.css', '/offline.html'])
+    ['/favicon.svg', '/offline-reader.js', '/offline.css', '/offline.html', '/reader-touch.js'])
   const html = await (await run('fetch')).text()
   assert.match(html, /id="noxi-shelf"/)
   for (const [, path] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
@@ -92,7 +93,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 
 // Minimal DOM and IndexedDB interfaces for a cold, disconnected launch.
 // Never load a third-party document or call a real translation provider.
-async function launch(owner = 'reader', include = true) {
+async function launch(owner = 'reader', include = true, contents) {
   const events = {}, fields = {}, local = new Map(), calls = []
   let current = '/', reloads = 0
   class Element {
@@ -120,7 +121,7 @@ async function launch(owner = 'reader', include = true) {
   const localStorage = { getItem: k => local.get(k) || null, setItem: (k, v) => local.set(k, v) }
   localStorage.setItem('noxi-offline-owner-v1', owner)
   const data = {
-    profile: include && { owner: 'reader', books: [{ id: 'cluj', title: 'Carte' }], progress: {}, meanings: { 'word:cafea': 'coffee' }, style: {} },
+    profile: include && { owner: 'reader', books: [{ id: 'cluj', title: 'Carte', contents }], progress: {}, meanings: { 'word:cafea': 'coffee' }, style: {} },
     'text:cluj': ['Prima pagină.', 'O cafea.\n\nLa Cluj.'],
   }
   const request = result => {
@@ -180,4 +181,82 @@ test('offline shelf is empty on a different account, missing storage or a sign-o
   local.set(key, 'someone else')
   events.storage({ key })
   assert.equal(fields['#list'].children.length, 0)
+})
+
+test('download maps nested chapters to the same pages as the reader, even after long paragraphs', () => {
+  const part = 'Prima zi\n' + 'cafea '.repeat(790)
+  const { entry, pages } = offlineCopy({ id: 'abc', title: 'Early', chapters: [
+    { title: 'Prima zi', at: 0, depth: 0 },
+    { title: 'Seară', at: part.length, depth: 1 },
+  ] }, part + 'Seară\nBună seara.')
+  assert.equal(pages.length, 3)
+  assert.deepEqual(entry.contents, [{ title: 'Prima zi', page: 0 }, { title: 'Seară', page: 2 }])
+  assert.ok(pages[entry.contents[1].page].startsWith('Seară'))
+})
+
+test('offline chapters, page jumps and swipes all persist a valid page and never fetch', async () => {
+  const { fields,events,local,calls } = await launch('reader', true, [{ page: 1, title: 'La Cluj' }])
+  await fields['#list'].children[0].children[1].onclick()
+  assert.equal(fields['#contents'].hidden, false)
+  assert.equal(fields['#chapters'].children[1].textContent, 'La Cluj')
+  const page = () => JSON.parse(local.get(travelKey('reader')))['pos:cluj'].data.page
+  fields['#chapters'].onchange({target:{ value: '1' }})
+  assert.equal(page(), 1)
+  assert.equal(fields['#progress'].value, 2)
+  assert.equal(fields['#progress'].max, 2)
+  fields['#number'].value = 1
+  fields['#jump'].onsubmit({preventDefault(){}})
+  assert.equal(page(), 0)
+  assert.equal(fields['#chapters'].value, '0')
+  for (const [step, expected] of [[-1,0],[1,1],[1,1],[-1,0]]) {
+    events['noxi:turn']({ target: fields['#prose'], detail: step })
+    assert.equal(page(), expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+function gestures() {
+  const listeners = {}, turns = []
+  const area = { dataset:{ pageSwipe:'0' }, clientWidth:360, isConnected:true,
+    dispatchEvent: event => turns.push(event.detail) }
+  const document = { addEventListener(name, fn) { listeners[name] = fn }, querySelector() { return null } }
+  const window = { innerWidth:390, scrollY:0, getSelection:()=>({isCollapsed:true}) }
+  class CustomEvent { constructor(name, options) { assert.equal(name,'noxi:turn'); this.detail = options.detail } }
+  runInNewContext(asset('reader-touch.js').toString(), { window, document, CustomEvent })
+  const touch = (x,y) => ({clientX:x,clientY:y,identifier:1})
+  const start = (x=180,y=160) => listeners.touchstart({ timeStamp:0, touches:[touch(x,y)],
+    target:{closest:s=>s==='[data-page-swipe]' ? area : null} })
+  const move = (...touches) => listeners.touchmove({ touches })
+  function end(x,y=160,timeStamp=250) {
+    let prevented = false
+    listeners.touchend({timeStamp,touches:[],changedTouches:[touch(x,y)],cancelable:true,preventDefault(){prevented=true}})
+    return prevented
+  }
+  return { start, move, end, touch, turns, window, area, cancel:listeners.touchcancel }
+}
+
+test('a deliberate swipe dispatches exactly one turn and suppresses accidental word taps', () => {
+  const {start,end,turns} = gestures()
+  start()
+  assert.equal(end(80),true)
+  end(70)
+  start()
+  assert.equal(end(305),true)
+  assert.deepEqual(turns,[1,-1])
+})
+
+test('taps, scrolls, selection, zoom, slow presses, browser edges and interruptions cannot turn pages', () => {
+  const {start,end,move,touch,turns,window,area,cancel} = gestures()
+  start(); assert.equal(end(178),false)
+  start(); end(40,310)
+  start(); move(touch(179,200)); end(60)
+  start(); move(touch(111,160),touch(240,190)); end(40)
+  start(); end(35,160,1100)
+  start(12); end(165)
+  start(382); end(200)
+  start(); cancel(); end(50)
+  start(); window.scrollY=99; end(30)
+  start(); area.dataset.pageSwipe='1'; end(35)
+  start(); window.getSelection=()=>({isCollapsed:false}); end(60)
+  assert.deepEqual(turns,[])
 })

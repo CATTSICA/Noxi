@@ -1,6 +1,7 @@
 'use client'
 import { impact } from './haptics'
-import { Count, Placeholder } from './motion'
+import type { PWA } from './pwa'
+import { BusyMark, Count, Placeholder } from './motion'
 import { inlineMeaning, prepareLookup, sameOccurrence, type Lookup, type Reading } from './context'
 import { readingPosition } from './reading-history'
 import { ReadingSettings } from './reading-settings'
@@ -14,6 +15,8 @@ import { stopAudio } from './pronunciation'
 import { AudioPrompt } from './audio-prompt'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
 import {
+  ArrowDownToLine,
+  CircleCheck,
   Maximize2,
   Minimize2,
   ListTree,
@@ -56,7 +59,7 @@ import {
   levels,
 } from './model'
 import { type Shared, Flag, LevelButtons, useHotkeys, IgnoreButton } from './noxi'
-type Props = Shared & { body: string; start?: Position }
+type Props = Shared & { body: string; start?: Position; app: PWA; manageOffline(): void }
 const readingLabels: Record<Reading['source'], string> = {
   context: 'In this sentence',
   suggestion: 'Likely meaning in this sentence',
@@ -91,6 +94,19 @@ export default function Reader(p: Props) {
   }, [body, book.chapters])
   const [initial] = useState(() => readingPosition(pages, p.start || db[`pos:${id}`]))
   const [page, setPage] = useState(initial?.page ?? 0)
+  const [turnDirection, setDirection] = useState('')
+  const [saving, setSaving] = useState(false)
+  const downloaded = p.app.saved.includes(id)
+  async function saveOffline() {
+    if (downloaded) return p.manageOffline()
+    if (saving) return
+    setSaving(true)
+    try {
+      await p.app.change(book, { text: body })
+      toast('Saved for offline reading on this device', true)
+    } catch { toast('Couldn’t save this book. Check device storage and try again.') }
+    finally { setSaving(false) }
+  }
   const [markAction, animateMark] = useState(0)
   const opened = useRef(false)
   const scrolling = useRef(false)
@@ -455,6 +471,15 @@ export default function Reader(p: Props) {
     pop(false)
     point(null)
   }
+  function dismissTranslation() {
+    select(null)
+    pop(false)
+    edit(false)
+    if (small) {
+      note(false)
+      hide(false)
+    }
+  }
   function saveLevel(n: number, edited?: string) {
     if (!sel || !key || cache.current[`ignored:${key}`]) return
     const k = `word:${key}` as const
@@ -514,8 +539,19 @@ export default function Reader(p: Props) {
     window.addEventListener('keydown', turn)
     return () => window.removeEventListener('keydown', turn)
   }, [focus, settingsOpen, page, pages])
+  const swipe = useRef((step: number) => {})
+  swipe.current = step => {
+    if (settingsOpen || mode || range !== null || (small && panel && !focus)) return
+    jumpPage(page + step)
+  }
+  useEffect(() => {
+    const turn = (e: Event) => swipe.current((e as CustomEvent<number>).detail)
+    document.addEventListener('noxi:turn', turn)
+    return () => document.removeEventListener('noxi:turn', turn)
+  }, [])
   function jumpPage(to: number, where?: Position) {
     if (to < 0 || to >= pages.length) return
+    if (to !== page) setDirection(to > page ? 'next' : 'previous')
     if (to !== page) impact(db['prefs:haptics'] !== false)
     stopAudio()
     setPage(to)
@@ -885,7 +921,24 @@ export default function Reader(p: Props) {
                 />
               </div>
             </div>
-            <div className="prose" lang="ro" key={page}>
+            {!focus && (pages.length > 1 || (p.app.available && !p.app.native)) && (
+              <div className="pageTools">
+                {pages.length > 1 && <div>
+                  <span role="status" aria-atomic="true">Page {page + 1} of {pages.length}</span>
+                  <span className="turnTip">Swipe to turn</span>
+                </div>}
+                {p.app.available && !p.app.native && (
+                  <button disabled={saving} className="saveReading" onClick={saveOffline}
+                    aria-label={downloaded ? 'On device, manage offline books' : 'Save offline'}>
+                    {saving ? <BusyMark /> : downloaded ? <CircleCheck /> : <ArrowDownToLine />}
+                    {saving ? 'Saving…' : downloaded ? 'On device' : 'Save offline'}
+                  </button>
+                )}
+                {pages.length > 1 && <progress aria-label="Book page" value={page + 1} max={pages.length} />}
+              </div>
+            )}
+            <div className="prose" lang="ro" key={page} data-turn={turnDirection}
+              data-page-swipe={pages.length > 1 && range === null && !mode && (focus || !small || !panel) ? page : undefined}>
               {chapter?.page === page &&
                 normalize(current.split('\n', 1)[0]) !== normalize(chapter.title) && (
                   <h2 className="chapterHeading">{chapter.title}</h2>
@@ -986,6 +1039,9 @@ export default function Reader(p: Props) {
           }
           ref={side}
         >
+          {small && panel && !notes && !mode && sel && (
+            <SheetHandle dismiss={dismissTranslation} />
+          )}
           {notes && (
             <section className="panel scratch">
               <div className="row spread">
@@ -1028,15 +1084,7 @@ export default function Reader(p: Props) {
                 <button
                   className="icon"
                   aria-label="Close translation"
-                  onClick={() => {
-                    select(null)
-                    pop(false)
-                    edit(false)
-                    if (small) {
-                      note(false)
-                      hide(false)
-                    }
-                  }}
+                  onClick={dismissTranslation}
                 >
                   <X />
                 </button>
@@ -1285,5 +1333,53 @@ export default function Reader(p: Props) {
         </aside>
       </div>
     </>
+  )
+}
+
+// Keep the drag area separate from the scrolling definition and text editor.
+function SheetHandle({ dismiss }: { dismiss(): void }) {
+  const grip = useRef<{ id: number; y: number; offset: number } | null>(null)
+  const moved = useRef(false)
+  function reset(button: HTMLButtonElement) {
+    const sheet = button.parentElement
+    if (sheet) {
+      sheet.style.removeProperty('translate')
+      delete sheet.dataset.dragging
+    }
+    grip.current = null
+  }
+  const handle = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const button = handle.current
+    return () => { if (button && grip.current) reset(button) }
+  }, [])
+  return (
+    <button ref={handle} className="sheetHandle" aria-label="Dismiss translation"
+      onClick={e => { if (!moved.current || e.detail === 0) dismiss() }}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return
+        moved.current = false
+        e.currentTarget.setPointerCapture(e.pointerId)
+        grip.current = { id: e.pointerId, y: e.clientY, offset: 0 }
+      }}
+      onPointerMove={e => {
+        const drag = grip.current, sheet = e.currentTarget.parentElement
+        if (!drag || drag.id !== e.pointerId || !sheet) return
+        if (Math.abs(e.clientY - drag.y) > 5) moved.current = true
+        drag.offset = Math.max(0, e.clientY - drag.y)
+        sheet.dataset.dragging = 'true'
+        sheet.style.translate = '0 ' + Math.min(drag.offset, 150) + 'px'
+      }}
+      onPointerUp={e => {
+        const drag = grip.current
+        if (!drag || drag.id !== e.pointerId) return
+        const dy = e.clientY - drag.y
+        reset(e.currentTarget)
+        if (dy >= 58) dismiss()
+      }}
+      onLostPointerCapture={e => {
+        if (grip.current?.id === e.pointerId) reset(e.currentTarget)
+      }}
+    />
   )
 }

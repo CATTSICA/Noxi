@@ -5,7 +5,23 @@ import { splitPages, type Book, type Store } from './model'
 import { offlineGlossary } from './story'
 
 export const offlineOwner = 'noxi-offline-owner-v1'
-type Entry = Pick<Book, 'id' | 'title' | 'author'>
+type Entry = Pick<Book, 'id' | 'title' | 'author'> & {
+  contents?: { page: number; title: string }[]
+}
+
+// Store chapter destinations with the exact downloaded copy. A later library
+// refresh must not attach new offsets to the old, still-offline text.
+export function offlineCopy(book: Book, body: string) {
+  const { id, title, author, chapters } = book
+  const starts: number[] = []
+  const pages = splitPages(body, starts, chapters)
+  const indices = new Map(starts.map((at, i) => [at, i]))
+  const contents = chapters?.flatMap(chapter => {
+    const page = indices.get(chapter.at)
+    return page === undefined ? [] : [{ page, title: chapter.title }]
+  })
+  return { entry: { id, title, author, contents }, pages }
+}
 type State = {
   owner: string
   books: Entry[]
@@ -68,8 +84,8 @@ type Edit = { book: Book; body: string } | { remove: string } | { clear: true }
 // a more recent Save or Remove from a different tab.
 export async function updateShelf(owner: string, store: Store, edit?: Edit) {
   const incoming = edit && 'book' in edit ? edit : null
-  const pages = incoming ? splitPages(incoming.body, undefined, incoming.book.chapters) : []
-  if (incoming && !pages.length) throw Error('Empty text')
+  const copy = incoming && offlineCopy(incoming.book, incoming.body)
+  if (copy && !copy.pages.length) throw Error('Empty text')
   const db = await shelf()
   try {
     const tx = db.transaction('data', 'readwrite')
@@ -89,14 +105,16 @@ export async function updateShelf(owner: string, store: Store, edit?: Edit) {
         await data.delete('text:' + item.id)
       } else {
         const { id, title, author } = book
-        books.push({ id, title, author })
+        books.push({ id, title, author, contents: item.contents })
       }
     }
-    if (incoming) {
-      const { id, title, author } = incoming.book
+    if (copy) {
+      const { id } = copy.entry
       if (id !== 'cluj' && !store[`book:${id}`]) throw Error('Text removed')
-      if (!books.some(b => b.id === id)) books.push({ id, title, author })
-      await data.put(pages, 'text:' + id)
+      const at = books.findIndex(b => b.id === id)
+      if (at === -1) books.push(copy.entry)
+      else books[at] = copy.entry
+      await data.put(copy.pages, 'text:' + id)
     }
     if (books.length) {
       await data.put(snapshot(owner, books, store), 'profile')
