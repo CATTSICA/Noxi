@@ -2,13 +2,19 @@
 
 This is a universal SwiftUI app for iOS and iPadOS 17 or later. It opens [the existing Noxi site](https://lumi-lectura-r7v2.awakemap2048.chatgpt.site/) in a persistent WebKit view. The native controls and web reader use the same signed-in session. The app needs internet access to start and fetch books.
 
-## Install the matching website update
+## Use Noxi from Windows
 
-1. Keep a copy of your current website source. Apply the files from the website update at the root of your Noxi project, preserving the folder structure. Review any overlapping edits you made separately. The complete project archive already contains this update.
-2. Publish the updated website to **the same existing Noxi site** with the same account authentication, D1 database and R2 bucket. Keep the existing library data. There is no new database migration. Publishing to a different project can give you a separate account and an empty library.
-3. Open that website first in the browser you normally use for reading. Let **Data health** reach **Synced**. This brings existing reader preferences into your account. Other devices receive them on their next sync.
+Open Noxi in Safari on the iPhone or iPad. Choose **Share → Add to Home Screen**, turn on **Open as Web App** if asked, then tap **Add**. Launch the icon online and sign in with the account you use on Windows. The [Home Screen guide](../PWA.md) covers offline downloads. This works independently of the native build.
 
-The iOS app can display the website before this update is published. Its native navigation activates only when the website reports that it supports the app. A browser without the app keeps its normal web navigation.
+The native version uses the same deployed website. Preserve the existing D1 database, private R2 bucket, authentication and site address. Website migrations 0002 and 0003 add separate reminder tables. Before switching devices, wait for **Synced** on your original device.
+
+## Daily notifications in the native version
+
+Choose **More → Daily reminder**, set a local time and tap **Enable daily reminder**. Allow notifications on the device. Saving another time replaces the pending request. Use **Turn off** to cancel. This is a local reminder, so it works without the web scheduler and repeats even on study days. Permission and Focus settings can affect delivery. It is separate from the [web and calendar reminders](../REMINDERS.md).
+
+## Checking the native build from Windows
+
+A GitHub Actions macOS runner can run the included build script without signing credentials. With the **iOS simulator build** workflow installed, open **Actions → iOS simulator build → Run workflow** on GitHub and select main. This checks compilation for the simulator. Installing a native app on a physical iPhone or iPad requires Apple signing and a device build. A hosted Mac and TestFlight are one route for a Windows user with Apple Developer Program access. Keep signing keys and other secrets out of this repository.
 
 ## Run the app
 

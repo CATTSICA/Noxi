@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { identity, json, fail } from '../common'
-import { configure, deviceID, settings } from './service'
+import { configure, deviceID, schedulerActive, settings } from './service'
 import { signingKeys } from './push'
 
 async function account(req: Request) {
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   try {
     const config = await settings(env.DB!, owner, device)
     const { publicKey } = await signingKeys(env.BUCKET!)
-    return json({ config, publicKey })
+    return json({ config, publicKey, active: await schedulerActive(env.DB!) })
   } catch { return fail('Reminder storage is unavailable.', 503) }
 }
 export async function POST(req: Request) {

@@ -192,6 +192,15 @@ export function AppSettings({ app, books }: { app: PWA; books: Book[] }) {
           </div>
         </div>
       )}
+      {typeof window !== 'undefined' && window.location.origin === 'https://lumi-lectura-r7v2.awakemap2048.chatgpt.site' && (
+        <div className="noxiTransfer">
+          <img width="123" height="123" src="/noxi-install.png" alt="QR code to open Noxi on another device" />
+          <div>
+            <strong>Continue on iPhone or iPad</strong>
+            <p>Scan with Camera, open in Safari and sign in with the same account. Choose Share → Add to Home Screen. Open the new icon online to sync your library.</p>
+          </div>
+        </div>
+      )}
       <h3>Offline reading</h3>
       {!app.installed && <p>Open the installed app online before saving books there. Downloads can be separate from this browser.</p>}
       <p>Anyone using this device offline can read downloaded texts and saved meanings. Your place, bookmarks and text size sync when you reconnect. New translations need internet.</p>

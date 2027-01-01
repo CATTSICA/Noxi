@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Bell, ChevronRight } from 'lucide-react'
 import { enable, disable, prepareReminders, type Setup } from './reminder-client'
 import { isTime, usualTime } from './reminder-time'
+import { saveCalendar } from './reading-calendar'
 import { impact, usePhone } from './haptics'
 import { BusyMark } from './motion'
 import type { Cloud } from './sync'
@@ -45,7 +46,7 @@ export function ReminderSettings({ owner, cloud, available, installed, native, s
     prepareReminders(owner).then(result => {
       if (!active) return
       setSetup(result)
-      setTime(result.config?.time || usualTime)
+      if (result.config) setTime(result.config.time)
     }).catch(() => { if (active) say('Couldn’t load reminder settings. Check your connection and try again.') })
     return () => { active = false }
   }, [owner, available, installed, native, attempt])
@@ -55,7 +56,7 @@ export function ReminderSettings({ owner, cloud, available, installed, native, s
     try {
       const current = await prepareReminders(owner)
       setSetup(current)
-      if (!current.config) say('This subscription is no longer active. Enable reminders to reconnect.')
+      if (setup?.config && !current.config) say('This subscription is no longer active. Enable reminders to reconnect.')
     } catch { say('Couldn’t check the server. Try again online.') }
     finally { setChecking(false) }
   }
@@ -81,28 +82,32 @@ export function ReminderSettings({ owner, cloud, available, installed, native, s
         <strong>{studied ? 'Today’s study is complete' : 'Keep your streak going'}</strong>
         <p>Get one reminder on this device only if Noxi hasn’t recorded study that day. Reading, reviewing cards or earning XP counts.</p>
       </div></div>
-      {support === 'install' && <p>Open Noxi in Safari, tap Share and add it to your Home Screen. Open that icon and enable reminders there. Requires iOS or iPadOS 16.4 or later.</p>}
+      {!native && <>
+        <label className="dailyTime">
+          <span>Reminder time<small>{Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ')}</small></span>
+          <input type="time" value={time} onChange={event => setTime(event.target.value)} disabled={busy} required />
+        </label>
+      </>}
+      {native && <p>For a daily notification on this device, choose More → Daily reminder in the app.</p>}
+      {!native && support === 'install' && <p>Open Noxi in Safari, tap Share and add it to your Home Screen. Open that icon and enable reminders there. Requires iOS or iPadOS 16.4 or later.</p>}
       {support === 'unsupported' && <p>This browser doesn’t support web notifications. Try the installed Home Screen app or a supported desktop browser.</p>}
       {support === 'waiting' && <p>Waiting for Noxi’s background service. Check the installation and reopen online if this continues.</p>}
       {support === 'supported' && !setup && !message && <p role="status"><BusyMark /> Checking this device…</p>}
       {support === 'supported' && setup && <>
-        <label className="dailyTime">
-          <span>Reminder time<small>{Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ')}</small></span>
-          <input type="time" value={time} onChange={event => setTime(event.target.value)} disabled={busy || blocked} required />
-        </label>
+        {!setup.active && <p className="dailyStatus">Noxi hasn’t seen a recent server check. Streak alerts are unavailable. You can still add a daily calendar reminder below.</p>}
         {blocked && <p>Allow notifications for Noxi in your device settings, then reopen this panel.</p>}
         {config && !setup.subscription && !blocked && <p>The subscription expired. Enable reminders again to reconnect.</p>}
-        {on && config && <p className="dailyStatus">
+        {setup.active && on && config && <p className="dailyStatus">
           {config.failed ? 'Delivery failed at the last attempt. Check permission and save again.' :
             !config.checked ? 'Waiting for the first server check. Check again in a few minutes.' :
             Date.now() - config.checked > 15 * 60000 ? 'Server checks have stopped. Reminders may not arrive.' :
             'Server checks active · Saved for ' + config.time + ' in ' + config.zone.replaceAll('_', ' ')}
         </p>}
-        {on && <button className="link" disabled={busy || checking} onClick={check}>
+        <button className="link" disabled={busy || checking} onClick={check}>
           {checking ? 'Checking…' : 'Check server status'}
-        </button>}
+        </button>
         <div className="dailyActions">
-          {!blocked && <button className="primary" disabled={busy || checking || !isTime(time)} onClick={() => save(false)}>
+          {setup.active && !blocked && <button className="primary" disabled={busy || checking || !isTime(time)} onClick={() => save(false)}>
             {busy && <BusyMark />}{on ? 'Save time' : 'Enable reminders'}
           </button>}
           {config && <button className="outline" disabled={busy || checking} onClick={() => save(true)}>Turn off</button>}
@@ -111,6 +116,11 @@ export function ReminderSettings({ owner, cloud, available, installed, native, s
       </>}
       <div role="status">{message}</div>
       {!setup && message && <button className="link" onClick={() => { say(''); retry(n => n + 1) }}>Retry</button>}
+      {!native && <>
+        <h3>Daily calendar reminder</h3>
+        <p>Import the file into your calendar and check that alerts are on. This repeats every day at the time above, even after you study. Edit or remove it in your calendar.</p>
+        <button className="outline" disabled={!isTime(time)} onClick={() => saveCalendar(time)}>Download calendar file</button>
+      </>}
       {phone.iphone && <>
         <label className="dailyTime">
           <span>Subtle haptics</span>

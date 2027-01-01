@@ -2,11 +2,11 @@ import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
-import { checkReminders } from "../app/api/reminders/service";
+import { runReminderCheck } from "../app/api/reminders/service";
 
 const worker = {
   async scheduled(_event: ScheduledController, env: Cloudflare.Env) {
-    if (env.DB && env.BUCKET) await checkReminders(env.DB, env.BUCKET)
+    if (env.DB && env.BUCKET) await runReminderCheck(env.DB, env.BUCKET, 'worker')
   },
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     let binding = ctx.props?.CONNECTORS;

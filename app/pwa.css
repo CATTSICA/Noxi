@@ -113,3 +113,14 @@ html[data-installed] .shell .loadingNoxi .loadingCat {
   width: 76px;
   height: 76px;
 }
+.noxiTransfer { display: none; }
+@media (min-width: 760px) {
+  .noxiTransfer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .noxiTransfer img { flex: none; border-radius: 10px; }
+  .noxiTransfer p { margin: 6px 0 0; line-height: 1.5; }
+}

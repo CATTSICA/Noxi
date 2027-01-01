@@ -1,14 +1,10 @@
 # Streak reminders and iPhone feedback
 
-## Publish to the existing site
+## Pick one reminder
 
-On Windows, attach **Noxi-Reminders-Update.zip** in the project that manages [Noxi](https://lumi-lectura-r7v2.awakemap2048.chatgpt.site/). The update includes the earlier PWA and website changes. **Noxi-Reminders.zip** is the complete source, including the optional Swift app.
-
-You can send the project owner this instruction along with the update.
-
-> Merge the attached update at the existing Noxi project root, preserving newer edits. Keep the same URL, access rules, sign-in, D1 database and private R2 bucket. Run the existing migration workflow including 0002_streak_reminders. Build and publish the site and worker, including the scheduled handler and its one-minute trigger. Verify that the trigger runs in production and that outbound Web Push requests are supported. Keep the bucket private. If this host cannot run Worker schedules, check the optional scheduling instructions in REMINDERS.md.
-
-The update cannot deliver push notifications until the website, worker and database change are deployed and the schedule is running. It creates no personal reminders until you choose to enable them.
+- For alerts only on days you haven’t studied, use **Streak reminders**. The app offers Enable only if the server has completed a check within 15 minutes. A successful check alone cannot verify delivery to a phone.
+- For a daily alert independent of the server, choose a time and **Download calendar file**. Import the .ics file once into your preferred calendar and check its alert settings. To change it, edit or remove that recurring event in the calendar. It repeats even when you have already studied. On Windows you can import into a calendar that syncs to your phone.
+- In the separate native iOS app, **More → Daily reminder** schedules a daily alert on that device. See [the iOS guide](ios/README.md).
 
 ## Turn on reminders
 
@@ -28,7 +24,7 @@ The Home Screen app uses iPhone switch controls for word ratings, saving a bookm
 
 ## Deployment and verification
 
-- The migration adds a separate reminder_devices table. Preserve the existing records, translations and books. The server creates its Web Push signing key once in the private R2 bucket, outside book storage. Never make the bucket public or overwrite the key during releases. Device subscriptions and private keys stay out of sync data and library exports.
+- Apply 0002_streak_reminders and 0003_reminder_scheduler. These add reminder_devices and reminder_scheduler. The latter records only the last successful check per trigger, including checks before anyone subscribes. Preserve the existing records, translations and books. The server creates its Web Push signing key once in the private R2 bucket, outside book storage. Never make the bucket public or overwrite the key during releases. Device subscriptions and private keys stay out of sync data and library exports.
 - The worker's scheduled handler is configured for every minute in vite.config.ts. Confirm that your hosting service deploys this trigger. A browser tab does not need to be open. The local service worker displays the notification as soon as the push arrives. Notification text is generic and includes no study data.
 - If the scheduler status stays pending or becomes stale, check the deployed trigger and worker logs. A delivered push requires outbound HTTPS access to the relevant push provider, including web.push.apple.com for Apple. If a new release is still showing an old panel, reopen Noxi from its icon while online.
 - With project dependencies installed, run `node --import tsx --test tests/reminders.test.mjs tests/pwa.test.mjs` on Node 24, then `npm run build`. The automated tests use simulated push delivery. For a live check, use a test account without activity today, enable a reminder a few minutes ahead and close the app. Check that the alert opens Noxi. On another day, sync a flashcard from Windows first and verify there is no reminder.

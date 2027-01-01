@@ -2,15 +2,11 @@
 
 For notifications and iPhone haptics, follow **REMINDERS.md** first. This release adds a database migration and a scheduled worker.
 
-## Publish the update once
+## Start on Windows
 
-Use **Noxi-Reminders-Update.zip** for the [existing Noxi site](https://lumi-lectura-r7v2.awakemap2048.chatgpt.site/). The update includes the earlier website changes from this project. **Noxi-Reminders.zip** is the full source for safekeeping and includes the separate native iOS project.
+Open [Noxi](https://lumi-lectura-r7v2.awakemap2048.chatgpt.site/) in Edge or Chrome. Use the browser’s install option if you want a separate app window. Wait for **Synced** before moving to your phone. On Home, open **Install Noxi & read offline** or **Offline reading** to scan the QR code with your phone’s Camera. The code only contains the web address. It grants no account access.
 
-On Windows, open the ChatGPT project that owns the existing website and attach the update ZIP. You can use this request there.
-
-> Apply the attached Noxi-Reminders-Update.zip to my existing Noxi site at https://lumi-lectura-r7v2.awakemap2048.chatgpt.site/. Merge the files at the project root and preserve any newer edits. Keep the existing URL, sign-in, access controls, database and stored books. Follow REMINDERS.md for the reminder database migration and scheduled worker. Check the build, verify the web app manifest and root service worker, then publish the update to this same site.
-
-If you maintain the source directly, extract the update into a working copy beside package.json. Preserve any newer edits when merging the app, public and tests folders. Build and publish with the existing site's workflow. The PWA itself requires no new dependencies. Apply migration 0002_streak_reminders and deploy the reminder schedule for this release. Uploading only the public folder will leave out the download controls and sync changes.
+The Home Screen version uses the same server as Windows. You can install it without Xcode, a Mac or an Apple developer membership. For the separate native project see [ios/README.md](ios/README.md).
 
 ## Install on each Apple device
 

@@ -5,6 +5,7 @@ const deviceKey = 'noxi-push-device-v1'
 type Device = { owner: string; id: string }
 export type Reminder = { time: string; zone: string; checked: number; failed: number }
 export type Setup = {
+  active: boolean
   registration: ServiceWorkerRegistration
   device: string
   config: Reminder | null
@@ -37,11 +38,11 @@ export async function prepareReminders(owner: string): Promise<Setup> {
     headers: { 'x-noxi-account': encodeURIComponent(owner) }, cache: 'no-store', signal: AbortSignal.timeout(12000),
   })
   if (!res.ok) throw Error()
-  const { config, publicKey } = await res.json() as { config: Reminder | null; publicKey: string }
+  const { config, publicKey, active } = await res.json() as { config: Reminder | null; publicKey: string; active: boolean }
   const chars = publicKey.replaceAll('-', '+').replaceAll('_', '/')
   const key = Uint8Array.from(atob(chars.padEnd(Math.ceil(chars.length / 4) * 4, '=')), c => c.charCodeAt(0))
   if (key.length !== 65) throw Error()
-  return { registration, device, config, key, subscription }
+  return { registration, device, config, key, subscription, active }
 }
 export async function enable(owner: string, setup: Setup, time = usualTime) {
   // Keep the first subscription request directly inside the tap gesture.

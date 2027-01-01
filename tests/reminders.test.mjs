@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { due, isTime, localClock, validZone } from '../app/reminder-time.ts'
-import { checkReminders, configure, settings, studied } from '../app/api/reminders/service.ts'
+import { runReminderCheck, schedulerActive, checkReminders, configure, settings, studied } from '../app/api/reminders/service.ts'
 import { signingKeys, pushAddress } from '../app/api/reminders/push.ts'
 import { enable, disable } from '../app/reminder-client.ts'
 
@@ -15,7 +15,7 @@ const now = Date.parse('2026-12-31T18:00:00Z')
 const config = { device, endpoint, time: '20:00', zone, action: 'enable' }
 function system(t) {
   const sql = new DatabaseSync(':memory:')
-  for (const migration of ['0000_lonely_catseye','0001_small_ultimo','0002_streak_reminders'])
+  for (const migration of ['0000_lonely_catseye','0001_small_ultimo','0002_streak_reminders','0003_reminder_scheduler'])
     sql.exec(readFileSync(new URL('../drizzle/' + migration + '.sql', import.meta.url), 'utf8'))
   const db = { prepare(statement) {
     const cmd = sql.prepare(statement)
@@ -193,4 +193,28 @@ test('service worker shows a visible reminder immediately and opens or focuses N
   await task
   assert.equal(focused,true)
   assert.equal(opened.length,1)
+})
+
+import { readingCalendar } from '../app/reading-calendar.ts'
+test('scheduler status requires a recent completed run, even before anyone subscribes', async t => {
+  const { db,bucket,calls } = system(t)
+  assert.equal(await schedulerActive(db,now), false)
+  await runReminderCheck(db,bucket,'worker',now)
+  assert.equal(await schedulerActive(db,now + 60000), true)
+  assert.equal(await schedulerActive(db,now + 15*60000), false)
+  await runReminderCheck(db,bucket,'tick',now + 16*60000)
+  assert.equal(await schedulerActive(db,now + 17*60000), true)
+  assert.equal(calls.length, 0)
+  assert.equal(bucket.objects.size, 0)
+})
+test('calendar uses local time, rolls into next year, and excludes session URLs', () => {
+  const url = 'https://reader.example/book?secret=hidden'
+  const file = readingCalendar('20:00',url,new Date(2026,11,31,20,1))
+  assert.ok(file.includes('DTSTART:20270101T200000\r\n'))
+  assert.ok(file.includes('RRULE:FREQ=DAILY\r\n'))
+  assert.ok(file.includes('TRIGGER:PT0S\r\n'))
+  assert.ok(file.endsWith('END:VCALENDAR\r\n'))
+  assert.ok(!file.includes('hidden'))
+  assert.ok(readingCalendar('20:00',url,new Date(2026,11,31,19,0)).includes('DTSTART:20261231T200000'))
+  assert.throws(() => readingCalendar('25:59',url))
 })

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 import WebKit
 
 @main
@@ -234,6 +235,11 @@ struct Workspace: View {
                         }
                     }
                 }
+                Section("On this device") {
+                    NavigationLink { DailyReminder() } label: {
+                        Label("Daily reminder", systemImage: "bell")
+                    }
+                }
                 if !session.attached {
                     Section("Website mode") {
                         Text("Sign in to your Noxi website. The app navigation appears when the site runs the mobile update. If sign-in does not finish here, use Safari to access your library.")
@@ -320,6 +326,95 @@ struct ConnectionView: View {
                 }
             }
             .onAppear { address = session.site?.absoluteString ?? NoxiSession.defaultSite }
+        }
+    }
+}
+
+@MainActor
+private struct DailyReminder: View {
+    private static let identifier = "noxi.daily.reading"
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
+    @State private var time = Calendar.current.date(from: DateComponents(hour: 20, minute: 0)) ?? Date()
+    @State private var scheduled: Date?
+    @State private var denied = false
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                DatePicker("Reading time", selection: $time, displayedComponents: .hourAndMinute)
+                if let scheduled {
+                    Text("Scheduled daily at \(scheduled.formatted(date: .omitted, time: .shortened))")
+                }
+                if denied {
+                    Text("Notifications are off for Noxi.")
+                    Button("Open notification settings") {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                } else {
+                    Button(scheduled == nil ? "Enable daily reminder" : "Save time") {
+                        Task { await save() }
+                    }
+                }
+                if scheduled != nil {
+                    Button("Turn off", role: .destructive) {
+                        UNUserNotificationCenter.current().removePendingNotificationRequests(
+                            withIdentifiers: [Self.identifier])
+                        scheduled = nil
+                        error = nil
+                    }
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+            } footer: {
+                Text("This device can remind you offline. The alert repeats every day, even after you study. If you already use streak alerts or a calendar reminder, you may get two notifications.")
+            }
+            .disabled(busy)
+        }
+        .navigationTitle("Daily reminder")
+        .task { await refresh(loadTime: true) }
+        .onChange(of: phase) { _, value in
+            if value == .active && !busy { Task { await refresh(loadTime: false) } }
+        }
+    }
+
+    private func refresh(loadTime: Bool) async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        let requests = await center.pendingNotificationRequests()
+        let pending = requests.first { $0.identifier == Self.identifier }
+        let trigger = pending?.trigger as? UNCalendarNotificationTrigger
+        denied = settings.authorizationStatus == .denied
+        scheduled = trigger?.nextTriggerDate()
+        if loadTime, let scheduled { time = scheduled }
+    }
+
+    private func save() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        error = nil
+        let center = UNUserNotificationCenter.current()
+        do {
+            guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+                denied = true
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = "Noxi"
+            content.body = "Time for a little Romanian reading."
+            content.sound = .default
+            let components = Calendar.current.dateComponents([.hour, .minute], from: time)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+            // Reusing the identifier replaces the previous time in a single request.
+            try await center.add(UNNotificationRequest(identifier: Self.identifier,
+                                                        content: content, trigger: trigger))
+            await refresh(loadTime: true)
+        } catch {
+            self.error = "Couldn’t schedule a reminder. Check notification settings and try again."
         }
     }
 }

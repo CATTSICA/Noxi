@@ -42,3 +42,9 @@ export const reminders = sqliteTable(
     index('reminder_owner').on(t.owner),
   ],
 )
+
+// One row per trigger, even before anyone has enabled notifications.
+export const scheduler = sqliteTable('reminder_scheduler', {
+  trigger: text('trigger').primaryKey().notNull(),
+  lastRun: integer('last_run').notNull(),
+})

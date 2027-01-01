@@ -94,3 +94,16 @@ export async function checkReminders(db: D1Database, bucket: R2Bucket, now = Dat
     }
   }
 }
+
+// Record completed checks even on an empty installation. No device or account
+// data belongs in this table. Reading settings cannot mark a check successful.
+export async function runReminderCheck(db: D1Database, bucket: R2Bucket, source: 'worker' | 'tick', now = Date.now()) {
+  await checkReminders(db, bucket, now)
+  await db.prepare('INSERT OR REPLACE INTO reminder_scheduler ("trigger",last_run) VALUES (?,?)')
+    .bind(source, now).run()
+}
+
+export async function schedulerActive(db: D1Database, now = Date.now()) {
+  const row = await db.prepare('SELECT MAX(last_run) AS latest FROM reminder_scheduler').first<{ latest: number | null }>()
+  return !!row?.latest && row.latest <= now && now - row.latest < 15 * 60000
+}
