@@ -4,6 +4,7 @@ import type { PWA } from './pwa'
 import { BusyMark, Count, Placeholder } from './motion'
 import { inlineMeaning, prepareLookup, sameOccurrence, type Lookup, type Reading } from './context'
 import { readingPosition } from './reading-history'
+import { ReadingCompletion } from './reading-completion'
 import { ReadingSettings } from './reading-settings'
 import { readingStyle, type ReadingDisplay } from './reading-display'
 import { accountDisplay, displayFields, displayKey } from './account-display'
@@ -926,12 +927,13 @@ export default function Reader(p: Props) {
                 />
               </div>
             </div>
-            {!focus && (pages.length > 1 || (p.app.available && !p.app.native)) && (
+            {!focus && (db[`finished:${id}`] || pages.length > 1 || (p.app.available && !p.app.native)) && (
               <div className="pageTools">
                 {pages.length > 1 && <div>
                   <span role="status" aria-atomic="true">Page {page + 1} of {pages.length}</span>
                   <span className="turnTip">Swipe to turn</span>
                 </div>}
+                {db[`finished:${id}`] && <span className="finishedLabel"><CircleCheck size={16} /> Fully read</span>}
                 {p.app.available && !p.app.native && (
                   <button disabled={saving} className="saveReading" onClick={saveOffline}
                     aria-label={downloaded ? 'On device, manage offline books' : 'Save offline'}>
@@ -1028,6 +1030,7 @@ export default function Reader(p: Props) {
                 </button>
               </div>
             )}
+            {!focus && <ReadingCompletion book={book} cloud={p.cloud} toast={toast} />}
           </div>
         </article>
         {range !== null && (

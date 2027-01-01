@@ -357,7 +357,10 @@ export default function ReaderApp({ owner }: { owner: string }) {
     toast(value ? 'Ignored across all books. Restore in Vocabulary.' : 'Restored across all books.')
   }
   const { featured, recent } = useMemo(() => readingHistory(books, db), [books, db])
-  const book = books.find((b) => b.id === doc?.id) || featured
+  // The Reader tab should still return to a finished book being revisited,
+  // even when Home is suggesting a different text.
+  const resumeId = doc?.id ?? (screen === 'Reader' ? recent[0]?.book.id : undefined)
+  const book = books.find((b) => b.id === resumeId) || featured
   const { body, error, retry } = useText(book.id)
   useEffect(() => {
     if (ready && screen === 'Reader' && doc?.id !== book.id) choose({ id: book.id, launch: 0 })

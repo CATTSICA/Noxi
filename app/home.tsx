@@ -50,6 +50,7 @@ export default function Home({
   const week = Array.from({ length: 7 }, (_, index) => dayBefore(6 - index))
   const due = words.filter((w) => w.due <= now).length
   const next = words.reduce((min, w) => Math.min(min, w.due), Infinity)
+  const finished = cloud.db[`finished:${book.id}`] === true
   const saved = recent.find((entry) => entry.book.id === book.id)?.pos
   const preview = useMemo(() => readingPreview(book, body, saved), [book, body, saved])
   const others = recent.filter((entry) => entry.book.id !== book.id).slice(0, 3)
@@ -75,7 +76,7 @@ export default function Home({
       <div className="homeGrid">
         <section className="homeFeature" aria-labelledby="featured-book">
           <div className="homeCopy">
-            <div className="homeKicker"><BookOpen />{saved ? 'Last read' : 'Start here'}</div>
+            <div className="homeKicker">{finished ? <Check /> : <BookOpen />}{finished ? 'Fully read' : saved ? 'In progress' : 'Start here'}</div>
             <h2 id="featured-book" lang="ro">{book.title}</h2>
             {book.author && <p className="homeAuthor">{book.author}</p>}
             {error ? (
@@ -87,12 +88,12 @@ export default function Home({
                 )}
                 <p className="homeQuote" lang="ro">{preview.snippet}</p>
                 <div className="homePageCount row spread">
-                  <span>Page {preview.page + 1} of {preview.total}</span>
-                  {preview.pos && <span>{preview.percent} through</span>}
+                  <span>{finished ? 'Fully read' : 'Page ' + (preview.page + 1) + ' of ' + preview.total}</span>
+                  {finished ? <span>100%</span> : preview.pos && <span>{preview.percent} through</span>}
                 </div>
-                {preview.pos && (
+                {(finished || preview.pos) && (
                   <div className="homeTrack" aria-hidden="true">
-                    <span style={{ width: preview.percent }} />
+                    <span style={{ width: finished ? '100%' : preview.percent }} />
                   </div>
                 )}
               </>
@@ -107,7 +108,7 @@ export default function Home({
                 disabled={!body}
                 onClick={() => open(book, preview.pos)}
               >
-                {saved ? 'Continue reading' : 'Start reading'}
+                {finished ? 'Open again' : saved ? 'Continue reading' : 'Start reading'}
                 {body ? <ArrowRight /> : <BusyMark />}
               </button>
             )}
@@ -158,7 +159,7 @@ export default function Home({
                 <span className="homeThumb"><Cover book={item} /></span>
                 <span>
                   <strong lang="ro">{item.title}</strong>
-                  <small>{item.author || item.kind}{pos && ' · Page ' + (pos.page + 1)}</small>
+                  <small>{item.author || item.kind}{cloud.db[`finished:${item.id}`] ? ' · Fully read' : pos && ' · Page ' + (pos.page + 1)}</small>
                 </span>
                 <ChevronRight />
               </button>

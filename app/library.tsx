@@ -1,4 +1,5 @@
 'use client'
+import { ReadingCompletion } from './reading-completion'
 import { Count, Placeholder } from './motion'
 import { useMemo, useState } from 'react'
 import {
@@ -185,6 +186,7 @@ function OrganiseDialog({ book, p, close }: { book: Doc; p: LibraryProps; close:
 }
 export default function LibraryPage(p: LibraryProps) {
   const [q, set] = useState(''),
+    [status, setStatus] = useState(''),
     [only, bookmarked] = useState(false),
     [del, confirm] = useState<Doc | null>(null),
     [busy, wait] = useState(false),
@@ -205,6 +207,7 @@ export default function LibraryPage(p: LibraryProps) {
     try {
       await post('books', { remove: del.id })
       forgetText(del.id)
+      write(`finished:${del.id}`, null)
       write(`shelf:${del.id}`, null)
       write(`book:${del.id}`, null)
       if (db['current:id'] === del.id) write('current:id', null)
@@ -226,9 +229,10 @@ export default function LibraryPage(p: LibraryProps) {
   const activeTag = available.some((t) => keyFor(t) === tag) ? tag : ''
   const current = folders.find((f) => f.id === p.folder)
   const selected = current?.id ?? (p.folder === '' ? '' : '*')
-  const filtered = !!(only || q || kind || activeTag)
+  const filtered = !!(only || q || kind || activeTag || status)
   function reset() {
     bookmarked(false)
+    setStatus('')
     set('')
     chooseTag('')
     pick('')
@@ -248,6 +252,7 @@ export default function LibraryPage(p: LibraryProps) {
         (!kind || kind === source(b)) &&
         (!activeTag || item.tags.some((t) => keyFor(t) === activeTag)) &&
         (!only || db[`mark:${b.id}`]) &&
+        (!status || (status === 'finished') === (db[`finished:${b.id}`] === true)) &&
         (!q || [b.title, b.author || '', ...item.tags].some((t) => keyFor(t).includes(keyFor(q))))
       )
     })
@@ -329,6 +334,14 @@ export default function LibraryPage(p: LibraryProps) {
                 {t}
               </option>
             ))}
+          </select>
+          <ChevronDown />
+        </label>
+        <label className={'dropdown' + (status ? ' picked' : '')}>
+          <select aria-label="Filter by reading status" value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="">All statuses</option>
+            <option value="unfinished">Unfinished</option>
+            <option value="finished">Fully read</option>
           </select>
           <ChevronDown />
         </label>
@@ -529,10 +542,11 @@ function BookCard({
           <b>{progress}</b>
         </button>
       )}
+      <ReadingCompletion book={b} cloud={p.cloud} toast={p.toast} />
       <div className="row bookactions">
         <button className="link" onClick={() => (error ? retry() : p.open(b))}>
           <BookOpen />
-          {error ? 'Retry' : pos ? 'Continue' : 'Read'}
+          {error ? 'Retry' : p.cloud.db[`finished:${b.id}`] ? 'Open' : pos ? 'Continue' : 'Read'}
         </button>
         <button className="link organise" onClick={organise}>
           <Tags />

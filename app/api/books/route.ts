@@ -75,7 +75,7 @@ export async function POST(req: Request) {
   const stamp = Math.max(Date.now(), (record?.stamp || 0) + 1)
   if (remove) {
     await env.DB!.batch(
-      ['book', 'pos', 'mark', 'note', 'shelf'].map((k) => upsert(owner, k + ':' + id, null, stamp)),
+      ['book', 'pos', 'mark', 'note', 'shelf', 'finished'].map((k) => upsert(owner, k + ':' + id, null, stamp)),
     )
     await env.BUCKET!.delete(objectKey(owner, id))
     if (previous?.cover) await env.BUCKET!.delete(objectKey(owner, id, previous.cover))

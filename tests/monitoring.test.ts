@@ -166,7 +166,7 @@ test('backup includes texts, images, settings and study data, excludes usage and
   const settings = readDisplay('{"size":24,"onlineContext":false}')
   const db: Store = {
     'book:test': { id: 'test', kind: 'Text', title: 'Carte', cover: 'art', created: 1 },
-    'note:test': 'Eu citesc.', 'pos:test': { page: 0, at: 2, label: 'here', when: 2 },
+    'finished:test': true, 'note:test': 'Eu citesc.', 'pos:test': { page: 0, at: 2, label: 'here', when: 2 },
     'usage:2026-01-01': { ...counters(event), updated: 3 },
   }
   t.mock.method(globalThis, 'fetch', async (url: string) => url.includes('cover=')
@@ -175,6 +175,7 @@ test('backup includes texts, images, settings and study data, excludes usage and
   const { file, receipt } = await prepareBackup(db, 3, settings, () => {})
   const snapshot = JSON.parse(await file.text())
   assert.equal(snapshot.records['usage:2026-01-01'], undefined)
+  assert.equal(snapshot.records['finished:test'], true)
   assert.equal(snapshot.records['note:test'], 'Eu citesc.')
   assert.deepEqual(snapshot.records['pos:test'], db['pos:test'])
   assert.deepEqual(snapshot.settings, settings)

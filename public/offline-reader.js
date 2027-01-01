@@ -96,12 +96,26 @@
     find('#answer').textContent = word + ' · ' + (note(word) || 'Connect to look up this word.')
     meaning.hidden = false
   }
+  function showCompletion() {
+    const complete = get('finished:' + book.id) === true
+    const button = find('#finish')
+    button.textContent = complete ? 'Fully read · Undo' : 'Mark as fully read'
+    button.setAttribute('aria-pressed', String(complete))
+  }
+  find('#finish').onclick = () => {
+    if (!book) return
+    const key = 'finished:' + book.id
+    change(key, get(key) ? null : true)
+    persist()
+    showCompletion()
+  }
   function draw(target, at = 0, direction = 0) {
     clearTimeout(scrollTimer)
     scrollTimer = null
     drawing = true
     clearSelection()
     page = Math.max(0, Math.min(pages.length - 1, target))
+    showCompletion()
     find('#title').textContent = book.title
     find('#page').textContent = 'Page ' + (page + 1) + ' of ' + pages.length
     find('#progress').max = pages.length
@@ -197,7 +211,7 @@
       title.lang = 'ro'
       title.textContent = item.title
       const pos = get('pos:' + item.id)
-      start.textContent = pos ? 'Continue · Page ' + (pos.page + 1) : 'Start reading'
+      start.textContent = get('finished:' + item.id) ? 'Fully read · Open again' : pos ? 'Continue · Page ' + (pos.page + 1) : 'Start reading'
       start.onclick = () => open(item, pos)
       card.append(title, start)
       const mark = get('mark:' + item.id)
@@ -272,7 +286,7 @@
           const out = JSON.parse(localStorage.getItem('lumi-outbox:' + owner) || '{}')
           pending = JSON.parse(localStorage.getItem(queueKey()) || '{}')
           for (const [k, item] of Object.entries(out)) {
-            if ((/^(pos|mark):/.test(k) || k === 'prefs:reader:size') && item.stamp > (pending[k]?.stamp || 0)) {
+            if ((/^(pos|mark|finished):/.test(k) || k === 'prefs:reader:size') && item.stamp > (pending[k]?.stamp || 0)) {
               delete pending[k]
               profile.progress[k] = item.data
             }

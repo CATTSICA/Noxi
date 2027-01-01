@@ -80,3 +80,20 @@ test('outdated offsets recover to a real word without failing on empty or unload
   assert.equal(readingPosition([], pos(1)), undefined)
   assert.equal(readingPreview(a, '', pos(1)).total, 0)
 })
+
+test('completion leaves position and bookmark intact and prioritises unfinished reading', () => {
+  const db: Store = {
+    'pos:a': pos(10), 'pos:b': pos(20, 2, 13), 'mark:b': pos(4, 1, 3),
+    'current:id': 'b', 'finished:b': true,
+  }
+  const history = readingHistory(books, db)
+  assert.equal(history.featured, a)
+  assert.deepEqual(history.recent[0], { book: b, pos: pos(20, 2, 13) })
+  db['finished:a'] = true
+  assert.equal(readingHistory(books, db).featured, added)
+  assert.equal(readingHistory([a,b], db).featured, b)
+  delete db['finished:b']
+  assert.equal(readingHistory(books, db).featured, b)
+  assert.deepEqual(db['mark:b'], pos(4, 1, 3))
+  assert.deepEqual(db['pos:b'], pos(20, 2, 13))
+})

@@ -9,9 +9,10 @@ export function waiting(owner: string, queue: Queue, raw: string | null) {
   if (!owner || !raw) return rows
   const saved = JSON.parse(raw) as Queue
   for (const [k, item] of Object.entries(saved)) {
-    if (!/^(prefs:reader:size|current:id|(?:pos|mark):(?:cluj|[a-f0-9-]{36})|activity:\d{4}-\d{2}-\d{2}:[a-f0-9-]{36})$/.test(k)) continue
+    if (!/^(prefs:reader:size|current:id|(?:pos|mark|finished):(?:cluj|[a-f0-9-]{36})|activity:\d{4}-\d{2}-\d{2}:[a-f0-9-]{36})$/.test(k)) continue
     if (item?.k !== k || !Number.isSafeInteger(item.stamp) || item.stamp <= 0 ||
         item.data === undefined || item.stamp <= (queue[k]?.stamp || 0)) continue
+    if (k.startsWith('finished:') && item.data !== true && item.data !== null) continue
     if (k === 'prefs:reader:size' && (typeof item.data !== 'number' ||
         !Number.isInteger(item.data) || item.data < 14 || item.data > 48)) continue
     rows.push(item)

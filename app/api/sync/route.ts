@@ -28,9 +28,11 @@ export async function POST(req: Request) {
     rows.some(
       (r) =>
         typeof r.k !== 'string' ||
-        !/^(word|ignored|seen|xp|pos|note|mark|current|activity|example|prefs|folder|shelf):/.test(
+        !/^(word|ignored|seen|xp|pos|note|mark|finished|current|activity|example|prefs|folder|shelf):/.test(
           r.k,
         ) ||
+        (r.k.startsWith('finished:') &&
+          (!/^finished:(?:cluj|[a-f0-9-]{36})$/.test(r.k) || (r.data !== true && r.data !== null))) ||
         (r.k.startsWith('ignored:') &&
           r.data !== null &&
           (typeof r.data !== 'string' || !r.data.trim())) ||

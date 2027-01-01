@@ -46,6 +46,7 @@ export type Store = import('./usage').UsageStore & import('./account-display').D
   [x: `word:${string}`]: Vocab | undefined
   [x: `book:${string}`]: Book | undefined
   [x: `note:${string}`]: string | undefined
+  [x: `finished:${string}`]: true | undefined
   [x: `pos:${string}`]: Position | undefined
   [x: `mark:${string}`]: Position | undefined
   [x: `activity:${string}`]: Activity | undefined

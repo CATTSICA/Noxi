@@ -11,7 +11,10 @@ export function readingHistory(books: Book[], db: Store) {
   recent.sort((a, b) =>
     b.pos.when - a.pos.when || Number(b.book.id === current) - Number(a.book.id === current),
   )
-  const featured = recent[0]?.book || books.find((book) => book.id === current) || books[0]
+  const unfinished = (book: Book) => !db[`finished:${book.id}`]
+  const featured = recent.find(({ book }) => unfinished(book))?.book ||
+    books.find(book => book.id === current && unfinished(book)) ||
+    books.find(unfinished) || recent[0]?.book || books[0]
   return { featured, recent }
 }
 

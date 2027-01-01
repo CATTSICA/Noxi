@@ -23,7 +23,7 @@ function worker(badHTML = false) {
   const events = {}, cached = new Map(), removed = []
   const self = { location: { origin }, addEventListener: (key, fn) => { events[key] = fn }, clients: { claim() {} } }
   const caches = {
-    keys: async () => ['other', 'noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3', 'noxi-shell-v4'],
+    keys: async () => ['other', 'noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3', 'noxi-shell-v4', 'noxi-shell-v5'],
     delete: key => removed.push(key),
     open: async () => ({
       put: (url, res) => cached.set(url, res),
@@ -55,7 +55,7 @@ test('cache is limited to the five public resources and upgrades leave other cac
   const { run, cached, removed } = worker()
   await run('install')
   await run('activate')
-  assert.deepEqual(removed, ['noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3'])
+  assert.deepEqual(removed, ['noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3', 'noxi-shell-v4'])
   assert.deepEqual([...cached.keys()].map(k => new URL(k).pathname).sort(),
     ['/favicon.svg', '/offline-reader.js', '/offline.css', '/offline.html', '/reader-touch.js'])
   const html = await (await run('fetch')).text()
@@ -294,4 +294,40 @@ test('only completed blank taps dismiss a lookup, preserving controls, words, sc
   down('p'); window.scrollY = 30; up('p')
   down('p'); window.getSelection = () => ({isCollapsed:false}); up('p')
   assert.deepEqual(received,['noxi:blank-tap','noxi:blank-tap'])
+})
+
+test('marking a download fully read and undoing sync independently of page and bookmark', async () => {
+  const { fields, local, calls } = await launch()
+  const card = () => fields['#list'].children[0]
+  const edits = () => JSON.parse(local.get(travelKey('reader')))
+  await card().children[1].onclick()
+  fields['#next'].onclick()
+  fields['#mark'].onclick()
+  const before = edits()
+  fields['#finish'].onclick()
+  assert.equal(fields['#finish']['aria-pressed'], 'true')
+  assert.deepEqual(edits()['pos:cluj'], before['pos:cluj'])
+  assert.deepEqual(edits()['mark:cluj'], before['mark:cluj'])
+  const done = edits()['finished:cluj']
+  assert.equal(done.data,true)
+  assert.ok(waiting('reader',{},local.get(travelKey('reader'))).some(r => r.k === done.k && r.data === true))
+  fields['#back'].onclick()
+  assert.match(card().children[1].textContent,/Fully read/)
+  await card().children[1].onclick()
+  assert.equal(fields['#progress'].value,2)
+  assert.equal(fields['#finish']['aria-pressed'], 'true')
+  fields['#finish'].onclick()
+  assert.equal(fields['#finish']['aria-pressed'], 'false')
+  assert.ok(waiting('reader',{[done.k]:done},local.get(travelKey('reader'))).some(r => r.k === done.k && r.data === null))
+  assert.equal(calls.length,0)
+})
+
+test('offline completion only accepts a valid book and true or null and respects a newer edit', () => {
+  const k = 'finished:' + crypto.randomUUID()
+  const change = (data, key = k) => JSON.stringify({[key]: {k:key,data,stamp:12}})
+  assert.equal(waiting('reader',{},change(true)).length,1)
+  assert.equal(waiting('reader',{},change(null)).length,1)
+  assert.equal(waiting('reader',{},change('yes')).length,0)
+  assert.equal(waiting('reader',{},change(true,'finished:other')).length,0)
+  assert.equal(waiting('reader',{[k]:{k,data:null,stamp:13}},change(true)).length,0)
 })

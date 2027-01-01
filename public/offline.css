@@ -167,3 +167,10 @@ footer {
   #progress::-webkit-progress-value { transition: width .22s ease-out; }
   footer:not([hidden]) { animation: enter .2s ease-out; }
 }
+#finish {
+  margin: 16px auto;
+  width: min(100%, 340px);
+  justify-content: center;
+  border: 1px solid var(--line);
+}
+#finish[aria-pressed='false'] { background: var(--surface); }

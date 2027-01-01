@@ -63,6 +63,7 @@ function snapshot(owner: string, books: Entry[], store: Store) {
   if (books.length) {
     for (const { id } of books) {
       progress['pos:' + id] = store[`pos:${id}`]
+      progress['finished:' + id] = store[`finished:${id}`]
       progress['mark:' + id] = store[`mark:${id}`]
     }
     for (const k of Object.keys(store)) {
