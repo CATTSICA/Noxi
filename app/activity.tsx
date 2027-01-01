@@ -1,4 +1,5 @@
 'use client'
+import { Count } from './motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronLeft,
@@ -22,16 +23,16 @@ export function Experience({ progress: p }: { progress: Progress }) {
           <Sparkles />
         </div>
         <div className="levelInfo">
-          <h2>Level {p.level}</h2>
-          <strong>{xpLabel(p.total)} total</strong>
+          <h2>Level <Count value={p.level} /></h2>
+          <strong><Count value={p.total} format={xpLabel} enter /> total</strong>
         </div>
         <div className="xpMeter">
           <div className="row spread">
             <strong>
-              {xpLabel(p.remaining)} to level {p.level + 1}
+              <Count value={p.remaining} format={xpLabel} /> to level {p.level + 1}
             </strong>
             <span>
-              {p.earned.toLocaleString('en-GB')} / {xpLabel(p.goal)}
+              <Count value={p.earned} /> / <Count value={p.goal} format={xpLabel} />
             </span>
           </div>
           <div
@@ -224,7 +225,7 @@ export function ActivityGrid({ days }: { days: Map<string, DayStats> }) {
           </button>
         )}
         <span>
-          {score(total, metric)}{' '}
+          <Count key={metric} value={total} format={(n) => score(n, metric)} />{' '}
           {monthly ? (current ? 'this month' : 'in ' + monthYear(end)) : 'in 12 months'}
         </span>
       </div>
@@ -308,14 +309,14 @@ export function ActivityGrid({ days }: { days: Map<string, DayStats> }) {
             {fullDate(selected)}
           </strong>
           <span>
-            <BookOpen /> {duration(selectedStat.seconds)} reading
+            <BookOpen /> <Count value={selectedStat.seconds} format={duration} /> reading
           </span>
           <span>
-            <Layers /> {selectedStat.reviews} {selectedStat.reviews === 1 ? 'card' : 'cards'} ·{' '}
-            {duration(selectedStat.reviewTime)} reviewing
+            <Layers /> <Count value={selectedStat.reviews} /> {selectedStat.reviews === 1 ? 'card' : 'cards'} ·{' '}
+            <Count value={selectedStat.reviewTime} format={duration} /> reviewing
           </span>
           <span>
-            <Star /> {xpLabel(selectedStat.xp)}
+            <Star /> <Count value={selectedStat.xp} format={xpLabel} />
           </span>
         </div>
       </div>

@@ -1,6 +1,7 @@
 'use client'
+import { Placeholder } from './motion'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Languages, Columns2, Rows2, RotateCcw, LoaderCircle } from 'lucide-react'
+import { Languages, Columns2, Rows2, RotateCcw } from 'lucide-react'
 import { cached, translate, type Line, type Word, type Store } from './model'
 import { normalize } from './story'
 import { Dialog } from './noxi'
@@ -84,6 +85,7 @@ export function Parallel({
   text,
   render,
   reset,
+  setLayout,
   study,
   db,
   id,
@@ -94,6 +96,7 @@ export function Parallel({
   text: string
   render: (line: Line, starts?: number[], context?: boolean) => ReactNode
   reset: () => void
+  setLayout: (layout: 'stacked' | 'columns') => void
   study: (a: number, b: number) => void
   db: Store
   id: string
@@ -103,7 +106,8 @@ export function Parallel({
   const rows = useMemo(() => passages(lines, text), [lines, text])
   // Continue to read pages stored by earlier versions. New results are cached by text.
   const key = 'lumi-parallel-v1:' + id + ':' + page
-  const [stacked, stack] = useState(() => window.matchMedia('(max-width: 580px)').matches)
+  const layout = db['prefs:parallelLayout']
+  const stacked = layout ? layout === 'stacked' : window.matchMedia('(max-width: 580px)').matches
   const [values, set] = useState<Record<number, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem(key) || '{}') || {}
@@ -150,7 +154,7 @@ export function Parallel({
             aria-label="Side by side"
             aria-pressed={!stacked}
             className={stacked ? '' : 'active'}
-            onClick={() => stack(false)}
+            onClick={() => setLayout('columns')}
           >
             <Columns2 />
           </button>
@@ -159,7 +163,7 @@ export function Parallel({
             aria-label="Stacked"
             aria-pressed={stacked}
             className={stacked ? 'active' : ''}
-            onClick={() => stack(true)}
+            onClick={() => setLayout('stacked')}
           >
             <Rows2 />
           </button>
@@ -197,13 +201,8 @@ export function Parallel({
               <button className="link" onClick={() => fail('')}>
                 Retry translation
               </button>
-            ) : missing === i ? (
-              <span className="row translating">
-                <LoaderCircle className="spin" />
-                Translating…
-              </span>
             ) : (
-              '…'
+              <Placeholder label={missing === i ? 'Translating…' : 'Waiting for translation…'} />
             )}
           </p>
         </div>

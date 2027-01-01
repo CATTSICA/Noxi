@@ -1,0 +1,235 @@
+.homeReports {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--home-gap);
+  margin-top: var(--home-gap);
+}
+.homeReports button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: left;
+  gap: 16px;
+  padding: 18px 22px;
+  font-size: 1.04rem;
+}
+.homeReports button:hover {
+  border-color: var(--purple);
+}
+.homeReports button > svg {
+  color: var(--deep);
+}
+.homeReports button > svg:first-child {
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  background: var(--wash);
+  border-radius: 12px;
+}
+.homeReports small {
+  display: block;
+  margin-top: 5px;
+  line-height: 1.35;
+}
+.reportLinks {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 26px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.reportLinks button {
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--muted);
+}
+.reportLinks button:hover,
+.reportLinks [aria-current] {
+  background: var(--wash);
+  color: var(--deep);
+}
+.reportLinks + .page {
+  padding-top: 24px;
+}
+.alert .link + .link {
+  margin-left: 12px;
+}
+.monitor {
+  --monitor-gap: clamp(16px, 2vw, 24px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--monitor-gap);
+  padding-top: 24px;
+  overflow-wrap: anywhere;
+}
+.monitorGrid,
+.monitorColumn,
+.monitorMetrics {
+  display: grid;
+  gap: var(--monitor-gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.monitorGrid {
+  align-items: start;
+}
+.monitorColumn {
+  grid-template-columns: minmax(0, 1fr);
+}
+.monitorMetrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.monitorCard,
+.monitorMetrics .panel {
+  padding: clamp(18px, 2.2vw, 28px);
+  min-width: 0;
+}
+.monitorMetrics .panel {
+  color: var(--muted);
+  font-weight: 550;
+}
+.monitorNumber {
+  display: block;
+  margin-top: 5px;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  font-size: clamp(1.56rem, 2.4vw, 2.15rem);
+  font-variant-numeric: tabular-nums;
+}
+.monitorCard h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.monitorCard h2 svg {
+  color: var(--deep);
+  width: 23px;
+}
+.monitorCard h3 {
+  margin-top: 22px;
+  margin-bottom: 7px;
+}
+.monitorCard p,
+.monitorCard small,
+.monitorCard [role='status'] {
+  display: block;
+  margin-top: 10px;
+  line-height: 1.55;
+}
+.monitorCard p {
+  font-size: 0.94rem;
+}
+.monitorCard small {
+  font-size: 0.87rem;
+}
+.monitorState {
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: var(--wash);
+  color: var(--deep);
+  font-weight: 600;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+.monitorCard .problem {
+  color: #962e37;
+}
+[data-theme='dark'] .monitorCard .problem {
+  color: #ffb1b8;
+}
+.monitor dl {
+  margin: 11px 0 16px;
+}
+.monitor dl > div {
+  display: flex;
+  gap: 6px 18px;
+  align-items: baseline;
+  padding-block: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.monitor dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.monitor .row {
+  flex-wrap: wrap;
+}
+.monitorActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.monitorActions button {
+  white-space: normal;
+  min-height: 44px;
+}
+.monitor .link {
+  min-height: 40px;
+  color: var(--deep);
+}
+.monitorRange {
+  width: min(100%, 340px);
+}
+.monitorRange button {
+  min-height: 40px;
+}
+.monitorDays {
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.monitorDays li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(3ch, auto);
+  align-items: center;
+  gap: 14px;
+  padding-block: 8px;
+  font-size: 0.92rem;
+}
+.monitorDays b {
+  text-align: right;
+}
+.monitorDays span {
+  background: var(--badge-bg);
+  height: 10px;
+  border-radius: 20px;
+}
+.monitorDays i {
+  display: block;
+  background: var(--purple);
+  border-radius: inherit;
+  height: 100%;
+}
+@media (max-width: 860px) {
+  .monitorGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .monitorMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 670px) {
+  .homeReports {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reportLinks {
+    margin-top: 14px;
+    gap: 3px;
+  }
+  .reportLinks button {
+    flex: 1;
+    padding: 8px;
+    font-size: 0.9rem;
+  }
+  .monitor h1 {
+    font-size: 1.8rem;
+  }
+  .monitorMetrics .panel {
+    font-size: 0.91rem;
+    padding: 14px;
+  }
+}

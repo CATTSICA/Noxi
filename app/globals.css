@@ -277,22 +277,6 @@ nav button svg:not([size]) {
 .link.error {
   color: #ad3450;
 }
-.loader {
-  height: 56vh;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-}
-.spin {
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .shell { --reader-tools:85px; }
 .toolbar {
   height:var(--reader-tools);
@@ -425,9 +409,6 @@ nav button svg:not([size]) {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   overflow-wrap: anywhere;
-}
-.serif {
-  font-family: var(--serif);
 }
 .prose p {
   margin: 0 0 1em;
@@ -765,12 +746,6 @@ kbd {
   gap: 15px;
   width: 270px;
   font-size: 0.95rem;
-}
-.settings .outline {
-  min-height: 32px;
-  padding: 0;
-  width: 32px;
-  font-size: 1.2rem;
 }
 .markmenu button {
   justify-content: flex-start;
@@ -1855,10 +1830,6 @@ textarea:focus,
   .toolbar {
     z-index: 9;
   }
-  .settings {
-    max-height: 70dvh;
-    overflow: auto;
-  }
 }
 .remote {
   background: #eee9fd;
@@ -1876,6 +1847,67 @@ textarea:focus,
 .word.phraseLine:not(.marked) {
   text-decoration: underline dotted var(--phrase) 1.8px;
   text-underline-offset: 0.32em;
+}
+.phraseAuto {
+  --phrase: var(--purple);
+}
+.contextInfo {
+  margin: 6px 0 9px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.contextInfo summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 600;
+  color: var(--deep);
+}
+.contextInfo details[open] {
+  border-inline-start: 2px solid var(--purple);
+  padding-inline-start: 10px;
+}
+.contextInfo p {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+  max-height: 16vh;
+  overflow-y: auto;
+}
+.contextInfo p[lang="ro"], .contextInfo p span {
+  color: var(--ink);
+}
+.contextInfo mark {
+  color: var(--deep);
+  background: var(--wash);
+  border-radius: 4px;
+  font-weight: 700;
+}
+.phraseSwitch {
+  margin-bottom: 12px;
+}
+.phraseSwitch button {
+  min-width: 0;
+  min-height: 34px;
+  padding-inline: 5px;
+  font-size: 0.83rem;
+}
+.phraseSwitch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.literalMeaning {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.literalMeaning summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 600;
+  color: var(--deep);
+}
+.literalMeaning p {
+  margin-top: 4px;
 }
 .phrase2 {
   --phrase: #418970;

@@ -16,6 +16,7 @@ export function useStudyClock(track: Track, enabled: boolean, word?: string) {
       tick = last,
       date = day(),
       ms = 0
+    let paused = false, first = true
     function active() {
       last = Date.now()
     }
@@ -24,9 +25,11 @@ export function useStudyClock(track: Track, enabled: boolean, word?: string) {
       if (seconds) {
         track(word ? 0 : seconds, 0, word ? seconds : 0, date, word)
         ms -= seconds * 1000
+        first = false
       }
     }
     function update() {
+      if (paused) return
       const now = Date.now()
       let t = Math.max(tick, now - 10000)
       const end = Math.min(now, last + 120000)
@@ -46,26 +49,40 @@ export function useStudyClock(track: Track, enabled: boolean, word?: string) {
         t = stop
       }
       tick = now
-      if (ms >= 30000) flush()
+      // Get a new session into sync promptly before the reminder cutoff.
+      if (ms >= (first ? 5000 : 30000)) flush()
+    }
+    function pause() {
+      update()
+      flush()
+      paused = true
+    }
+    function resume() {
+      paused = false
+      active()
+      tick = Date.now()
     }
     function change() {
-      if (document.hidden) {
-        update()
-        flush()
-      } else {
-        active()
-        tick = Date.now()
-      }
+      if (document.hidden) pause()
+      else resume()
     }
     const timer = setInterval(() => {
       if (!document.hidden) update()
     }, 5000)
+    window.addEventListener('noxi:pause', pause)
+    window.addEventListener('noxi:resume', resume)
+    window.addEventListener('pagehide', pause)
+    window.addEventListener('pageshow', resume)
     window.addEventListener('pointerdown', active)
     window.addEventListener('keydown', active)
     window.addEventListener('scroll', active)
     document.addEventListener('visibilitychange', change)
     return () => {
       clearInterval(timer)
+      window.removeEventListener('noxi:pause', pause)
+      window.removeEventListener('noxi:resume', resume)
+      window.removeEventListener('pagehide', pause)
+      window.removeEventListener('pageshow', resume)
       window.removeEventListener('pointerdown', active)
       window.removeEventListener('keydown', active)
       window.removeEventListener('scroll', active)

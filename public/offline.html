@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7050c8">
+  <title>Noxi · Offline reading</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/offline.css">
+  <script defer src="/offline-reader.js"></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <button id="shelf" title="Offline books"><img src="/favicon.svg" width="38" height="38" alt="">Noxi</button>
+      <span class="badge">Offline</span>
+      <button id="retry">Reconnect</button>
+    </div>
+    <div id="tools" class="bar" hidden>
+      <button id="back">‹ Books</button>
+      <button id="less" aria-label="Smaller text">A−</button>
+      <button id="more" aria-label="Larger text">A+</button>
+      <button id="mark">Bookmark</button>
+    </div>
+  </header>
+  <main>
+    <p id="status" role="status"></p>
+    <div id="loading" role="status">
+      <img src="/favicon.svg" width="76" height="76" alt="">
+      <strong>Opening Noxi…</strong>
+    </div>
+    <section id="noxi-shelf" hidden>
+      <h1 tabindex="-1">On this device</h1>
+      <p id="help">Choose a text to continue reading. Your place and bookmarks will sync when you reconnect.</p>
+      <div id="list"></div>
+    </section>
+    <article hidden>
+      <h1 id="title" lang="ro" tabindex="-1"></h1>
+      <p id="page"></p>
+      <div id="prose" lang="ro"></div>
+      <div class="bar">
+        <button id="previous">‹ Previous</button>
+        <button id="next">Next page ›</button>
+      </div>
+    </article>
+    <noscript>Turn on JavaScript and reopen Noxi to read downloaded books.</noscript>
+  </main>
+  <footer hidden>
+    <div id="answer" role="status"></div>
+    <button id="close" aria-label="Dismiss meaning">×</button>
+  </footer>
+</body>
+</html>

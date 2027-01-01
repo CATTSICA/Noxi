@@ -1,6 +1,7 @@
 'use client'
+import { BusyMark, Count, SuccessMark } from './motion'
 import { useMemo, useRef, useState, Fragment } from 'react'
-import { BookOpen, ChevronDown, ClipboardPenLine, LoaderCircle, Pilcrow } from 'lucide-react'
+import { BookOpen, ChevronDown, ClipboardPenLine, Pilcrow } from 'lucide-react'
 import { Dialog } from './noxi'
 import { grade, type Difference } from './grading'
 import { type Line, type Store, cached, translate, parsePage } from './model'
@@ -193,9 +194,9 @@ export function TranslationTest({ page, offset, body, lines, current, at, db, id
             )}
             {result && (
               <div className="testScore" role="status">
-                <strong>{result.score}%</strong>
+                <strong><Count value={result.score} enter />%</strong>
                 <div>
-                  <b>Estimated accuracy</b>
+                  <b>{!result.changes.length && <SuccessMark />} Estimated accuracy</b>
                   <div>
                     {result.changes.length
                       ? 'Review the numbered differences below.'
@@ -242,7 +243,7 @@ export function TranslationTest({ page, offset, body, lines, current, at, db, id
                 >
                   {busy ? (
                     <>
-                      <LoaderCircle className="spin" />
+                      <BusyMark />
                       Checking translation…
                     </>
                   ) : (

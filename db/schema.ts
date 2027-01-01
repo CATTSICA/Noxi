@@ -24,3 +24,21 @@ export const translations = sqliteTable(
     index('translation_expiry').on(t.owner, t.expires),
   ],
 )
+
+export const reminders = sqliteTable(
+  'reminder_devices',
+  {
+    device: text('device').primaryKey().notNull(),
+    owner: text('owner').notNull(),
+    endpoint: text('endpoint').notNull(),
+    time: text('time').notNull(),
+    zone: text('zone').notNull(),
+    sent: text('sent').notNull(),
+    checked: integer('checked').notNull(),
+    failed: integer('failed').notNull(),
+  },
+  (t) => [
+    uniqueIndex('reminder_endpoint').on(t.endpoint),
+    index('reminder_owner').on(t.owner),
+  ],
+)

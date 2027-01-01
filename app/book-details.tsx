@@ -1,6 +1,7 @@
 'use client'
+import { BusyMark } from './motion'
 import { useRef, useState } from 'react'
-import { ImagePlus, LoaderCircle } from 'lucide-react'
+import { ImagePlus } from 'lucide-react'
 import type { Book } from './model'
 
 export function coverSrc(book: Book) {
@@ -114,7 +115,7 @@ export function useBookDetails(book?: Book) {
             >
               {preparing ? (
                 <>
-                  <LoaderCircle className="spin" />
+                  <BusyMark />
                   Preparing…
                 </>
               ) : preview ? (

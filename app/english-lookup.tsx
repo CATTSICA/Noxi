@@ -1,6 +1,7 @@
 'use client'
+import { Placeholder } from './motion'
 import { useEffect, useRef, useState, useMemo, type ReactNode } from 'react'
-import { X, TextSelect, ArrowRight, LoaderCircle } from 'lucide-react'
+import { X, TextSelect, ArrowRight } from 'lucide-react'
 import { parsePage, type Line, type Store } from './model'
 import { locateRomanian, type LinkResult } from './alignment'
 type Range = { row: number; from: number; to: number }
@@ -175,7 +176,7 @@ export function useEnglishLookup({
             <ArrowRight />
             {answer === undefined ? (
               <strong>
-                <LoaderCircle className="spin" /> Finding match…
+                <Placeholder label="Finding match…" />
               </strong>
             ) : !answer ? (
               <strong>No Romanian words here</strong>

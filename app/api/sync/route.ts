@@ -1,8 +1,11 @@
+import { validDisplayChange } from '../../account-display'
 import { env } from 'cloudflare:workers'
 import { identity, fail, json, upsert } from '../common'
 export async function GET(req: Request) {
   const owner = await identity(req)
   if (!owner) return fail()
+  const expected = req.headers.get('x-noxi-account')
+  if (expected && expected !== encodeURIComponent(owner)) return fail('Account changed. Reopen Noxi.', 409)
   const cursor = Number(new URL(req.url).searchParams.get('after')) || 0
   const { results } = await env
     .DB!.prepare(
@@ -15,6 +18,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const owner = await identity(req)
   if (!owner) return fail()
+  const expected = req.headers.get('x-noxi-account')
+  if (expected && expected !== encodeURIComponent(owner)) return fail('Account changed. Reopen Noxi.', 409)
   const rows = (await req.json()) as { k: string; data: unknown; stamp: number }[]
   if (
     !Array.isArray(rows) ||
@@ -29,6 +34,9 @@ export async function POST(req: Request) {
         (r.k.startsWith('ignored:') &&
           r.data !== null &&
           (typeof r.data !== 'string' || !r.data.trim())) ||
+        !validDisplayChange(r.k, r.data) ||
+        (r.k === 'prefs:haptics' && r.data !== null && typeof r.data !== 'boolean') ||
+        (r.k === 'prefs:parallelLayout' && r.data !== null && r.data !== 'stacked' && r.data !== 'columns') ||
         r.k.length > 5000 ||
         typeof r.stamp !== 'number' ||
         JSON.stringify(r.data)?.length > 100000 ||

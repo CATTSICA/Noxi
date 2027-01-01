@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { identity, fail, json } from '../common'
 import { quotaError, unavailable } from '../../translation'
-import { lookup } from './cache'
+import { meteredLookup } from '../usage/meter'
 
 export async function POST(req: Request) {
   const owner = await identity(req)
@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   if (typeof q !== 'string' || !q.trim() || new TextEncoder().encode(q).length > 500)
     return fail('Choose a shorter selection.', 422)
   try {
-    return json(await lookup(env.DB, owner, q, reverse === true))
+    return json(await meteredLookup(env.DB, owner, q, reverse === true))
   } catch (error) {
     if ((error as Error).message === quotaError) return fail(quotaError, 429)
     if ((error as Error).message === unavailable) return fail(unavailable, 503)

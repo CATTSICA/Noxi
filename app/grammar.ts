@@ -16,6 +16,24 @@ export type Entry = {
   hint?: string
   verb?: Verb
 }
+const tables = new Map<number, Promise<Entry[]>>()
+export function dictionary(code: number) {
+  if (!tables.has(code)) {
+    const table = fetch('/forms/' + code + '.json?v=2')
+      .then((r) => {
+        if (r.status === 404) return []
+        if (!r.ok) throw Error()
+        return r.json() as Promise<Entry[]>
+      })
+      .catch((error) => {
+        tables.delete(code)
+        throw error
+      })
+    tables.set(code, table)
+  }
+  return tables.get(code)!
+}
+
 export const kinds = {
   adj: 'Adjective',
   det: 'Determiner',
@@ -112,6 +130,14 @@ const auxiliary = new Map([
   ['voi', 'vrea'],
 ])
 
+// Sentence translations are inflected, while the form tables use lemmas.
+const inflected: Record<string, string> = {
+  jumps: 'jump', jumping: 'jump', wears: 'carry', wearing: 'carry', carries: 'carry',
+  coming: 'come', "i'm coming": 'come', 'we come': 'come',
+  lies: 'lie', 'ask for': 'request', children: 'child', copies: 'copy', laughed: 'laugh',
+  meal: 'table', 'school desk': 'desk',
+}
+
 function meaning(s: string) {
   return normalize(s).replace(/^(?:of the|the|an?|i|they|you|to) /, '')
 }
@@ -144,6 +170,8 @@ export function matches(rows: Entry[], word: string, context = '', english = '')
   // Prefer an exact gloss over guessing by Romanian suffix. Preserve competing
   // genders when there isn't enough information to choose a noun sense.
   const meanings = english.split(/[,;]/).map(meaning).filter(Boolean)
+  const lemma = inflected[normalize(english)]
+  if (typeof lemma === 'string') meanings.push(lemma)
   if (meaning(english) === 'has' || meaning(english) === 'have') meanings.push('have')
   if (meaning(english) === 'is' || meaning(english) === 'are') meanings.push('be')
   if (word === 'mere' && meanings.includes('apples'))

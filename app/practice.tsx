@@ -1,6 +1,7 @@
 'use client'
+import { BusyMark, Placeholder, SuccessMark } from './motion'
 import { useMemo, useState, type ReactNode } from 'react'
-import { Languages, TextCursorInput, ListChecks, Headphones, Check, X, LoaderCircle } from 'lucide-react'
+import { Languages, TextCursorInput, ListChecks, Headphones, Check, X } from 'lucide-react'
 import { normalize } from './story'
 import { cached, translate, regex, type Vocab } from './model'
 import { AudioPrompt } from './audio-prompt'
@@ -116,7 +117,7 @@ function ContextHint({ context }: { context: string }) {
         }
       }}
     >
-      {busy ? 'Translating…' : error ? 'Retry English hint' : 'Show English hint'}
+      {busy ? <><BusyMark /> Translating…</> : error ? 'Retry English hint' : 'Show English hint'}
     </button>
   )
 }
@@ -166,8 +167,7 @@ export function PracticeCard({
           <p>Choose the English meaning</p>
           {busy && !meaning && (
             <small className="row">
-              <LoaderCircle className="spin" />
-              Finding the meaning…
+              <Placeholder label="Finding the meaning…" />
             </small>
           )}
           {!busy && !meaning && !reveal && (
@@ -201,7 +201,7 @@ export function PracticeCard({
           )}
           {reveal && selected && (
             <strong role="status" className={selected === meaning ? 'saved' : 'error'}>
-              {selected === meaning ? 'Correct!' : 'You chose “' + selected + '”.'}
+              {selected === meaning ? <><SuccessMark /> Correct!</> : 'You chose “' + selected + '”.'}
             </strong>
           )}
         </>
@@ -227,7 +227,7 @@ export function PracticeCard({
           ) : (
             <h3>
               {meaning ||
-                (busy ? 'Finding the meaning…' : 'No sentence or meaning saved. Reveal to add one.')}
+                (busy ? <Placeholder label="Finding the meaning…" /> : 'No sentence or meaning saved. Reveal to add one.')}
             </h3>
           )}
           {!reveal ? (
@@ -259,7 +259,7 @@ export function PracticeCard({
                 <div role="status" className="answerResult">
                   <strong className={exact ? 'saved' : close ? '' : 'error'}>
                     {exact
-                      ? 'Correct!'
+                      ? <><SuccessMark /> Correct!</>
                       : close
                         ? 'Almost! Check the Romanian accents.'
                         : 'Compare your answer'}

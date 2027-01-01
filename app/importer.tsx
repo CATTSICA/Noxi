@@ -1,7 +1,8 @@
 'use client'
+import { LoadingCat } from './motion'
 import { fromBrowser, isPublic } from './article'
 import { useState, useRef } from 'react'
-import { ChevronDown, FileUp, Link2, TextCursorInput, LoaderCircle } from 'lucide-react'
+import { ChevronDown, FileUp, Link2, TextCursorInput } from 'lucide-react'
 import { Dialog } from './noxi'
 import { useBookDetails } from './book-details'
 import { useOrganisation } from './shelf'
@@ -332,8 +333,8 @@ export default function Importer({
         </p>
       )}
       {busy && (
-        <div className="row">
-          <LoaderCircle className="spin" />
+        <div className="row importStatus" role="status">
+          <LoadingCat />
           {busy}
         </div>
       )}

@@ -1,4 +1,12 @@
 'use client'
+import { impact } from './haptics'
+import { Count, Placeholder } from './motion'
+import { inlineMeaning, prepareLookup, sameOccurrence, type Lookup, type Reading } from './context'
+import { readingPosition } from './reading-history'
+import { ReadingSettings } from './reading-settings'
+import { readingStyle, type ReadingDisplay } from './reading-display'
+import { accountDisplay, displayFields, displayKey } from './account-display'
+import { scanExpressions } from './expressions'
 import { WordInfo } from './word-info'
 import { useEncounters } from './encounters'
 import { TranslationTest } from './translation-test'
@@ -18,17 +26,16 @@ import {
   EyeOff,
   Star,
   Languages,
-  LoaderCircle,
   NotebookPen,
   Pencil,
   TextSelect,
   TextQuote,
+  Type,
   X,
   Lightbulb,
   Trash2,
   Undo2,
   ChevronDown,
-  Type,
   BookOpen,
 } from 'lucide-react'
 import { Parallel, BilingualToggle } from './parallel'
@@ -46,36 +53,22 @@ import {
   eligibleCount,
   splitPages,
   bookmarkPercent,
-  regex,
-  cached,
-  translate,
   levels,
 } from './model'
 import { type Shared, Flag, LevelButtons, useHotkeys, IgnoreButton } from './noxi'
 type Props = Shared & { body: string; start?: Position }
+const readingLabels: Record<Reading['source'], string> = {
+  context: 'In this sentence',
+  suggestion: 'Likely meaning in this sentence',
+  saved: 'Saved meaning',
+  general: 'General meaning',
+  selection: 'Translation',
+}
 function jump(at: number) {
   requestAnimationFrame(() => {
     const el = document.querySelector<HTMLElement>('[data-at="' + at + '"]')
     if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' })
   })
-}
-function resolveRanges(words: Word[], entries: Vocab[]) {
-  const seen = new Map<number, number>()
-  const groups = new Map<string, { phrase: string[]; level: number }[]>()
-  for (const entry of entries) {
-    if (!entry.text.includes(' ')) continue
-    const phrase = Array.from(entry.text.matchAll(regex), (m) => normalize(m[0]))
-    if (phrase.length < 2) continue
-    if (!groups.has(phrase[0])) groups.set(phrase[0], [])
-    groups.get(phrase[0])!.push({ phrase, level: entry.level })
-  }
-  words.forEach((w, i) => {
-    for (const { phrase, level } of groups.get(w.key) || []) {
-      if (phrase.every((key, j) => words[i + j]?.key === key))
-        phrase.forEach((_, j) => seen.set(words[i + j].start, level))
-    }
-  })
-  return seen
 }
 export default function Reader(p: Props) {
   const {
@@ -88,8 +81,7 @@ export default function Reader(p: Props) {
     track,
   } = p
   const id = book.id,
-    starter = id === 'cluj',
-    initial = useRef(p.start || db[`pos:${id}`])
+    starter = id === 'cluj'
   const { pages, starts, chapters } = useMemo(() => {
     const starts: number[] = []
     const pages = splitPages(body, starts, book.chapters)
@@ -97,7 +89,12 @@ export default function Reader(p: Props) {
     const chapters = (book.chapters || []).map((c) => ({ ...c, page: pageAt.get(c.at) ?? 0 }))
     return { pages, starts, chapters }
   }, [body, book.chapters])
-  const [page, setPage] = useState(Math.min(initial.current?.page || 0, pages.length - 1))
+  const [initial] = useState(() => readingPosition(pages, p.start || db[`pos:${id}`]))
+  const [page, setPage] = useState(initial?.page ?? 0)
+  const [markAction, animateMark] = useState(0)
+  const opened = useRef(false)
+  const scrolling = useRef(false)
+  const pending = useRef<Position | null>(null)
   const current = pages[page] || ''
   const chapter = chapters.findLast((c) => c.page <= page)
   const [focus, setFocus] = useState(false)
@@ -107,37 +104,34 @@ export default function Reader(p: Props) {
   const { lines, words: tokens, pick } = useMemo(() => parsePage(current), [current])
   const frequencies = useMemo(() => counts(body), [body])
   const total = eligibleCount(frequencies, p.ignored)
-  const [sel, select] = useState<Selection | null>(() =>
-    starter && !initial.current ? pick(tokens[3].start) : null,
+  const [sel, select] = useState<(Selection & { anchor?: number }) | null>(() =>
+    starter && !initial ? pick(tokens[3].start) : null,
   )
   const [range, begin] = useState<number | null>(null)
   const [panel, pop] = useState(false),
     [notes, note] = useState(false),
-    [display, menu] = useState(false),
+    [settingsOpen, showSettings] = useState(false),
     [bookmarks, marks] = useState(false)
-  const [size, font] = useState(21),
-    [serif, face] = useState(true),
-    [colors, toggle] = useState(true)
+  const accountSettings = useMemo(() => accountDisplay(db), [db])
+  const [display, setDisplay] = useState(accountSettings)
+  const { colors, phrases: recognise, onlineContext } = display
+  const settingsButton = useRef<HTMLButtonElement>(null)
+  const settingsAnchor = useRef<{ at: number; top: number } | null>(null)
   const [hidden, hide] = useState(false),
     [shown, reveal] = useState(false)
   const [bilingual, dual] = useState(false)
   const [mode, edit] = useState(false),
     [input, meaning] = useState('')
-  const [answer, setAnswer] = useState({ key: '', text: '', error: false })
+  const [answer, setAnswer] = useState<{ lookup: Lookup; result?: Reading } | null>(null)
   const [retry, again] = useState(0)
   const [drag, dragging] = useState<{ a: number; b: number } | null>(null)
-  const lastPosition = useRef(initial.current?.when || 0)
-  const [spot, point] = useState<number | null>(initial.current?.at ?? null)
+  const lastPosition = useRef(initial?.when || 0)
+  const [spot, point] = useState<number | null>(initial?.at ?? null)
   const touch = useRef(false)
   const dragRef = useRef<{ a: number; b: number } | null>(null)
   const key = normalize(sel?.q || ''),
     ignored = p.ignored.has(key),
     saved = ignored ? undefined : db[`word:${key}`]
-  const label =
-    saved?.en ||
-    cached(sel?.q || '') ||
-    (/^\p{N}+[\p{N}.,]*$/u.test(key) ? key : answer.key === key ? answer.text : '')
-  const failed = answer.key === key && answer.error && !label
   const mark = db[`mark:${id}`]
   const markedPercent = useMemo(
     () => (mark ? bookmarkPercent(pages, mark, frequencies.total) : ''),
@@ -147,12 +141,47 @@ export default function Reader(p: Props) {
   const side = useRef<HTMLDivElement>(null)
   const textArea = useRef<HTMLTextAreaElement>(null)
   const tools = useRef<HTMLDivElement>(null)
-  const ranges = useMemo(() => resolveRanges(tokens, words), [tokens, words])
+  const { expressions, levels: ranges } = useMemo(
+    () => scanExpressions(current, tokens, words, p.ignored, recognise),
+    [current, tokens, words, p.ignored, recognise],
+  )
   const first = tokens.find((x) => sel && x.start >= sel.start)
   const last = tokens.findLast((x) => sel && x.end <= sel.end)
+  const match = first && expressions.get(first.start)
+  const isExpression = !!match && sel?.start === match.first.start && sel?.end === match.last.end
+  const anchor = tokens.find((t) => t.start === sel?.anchor) || first
   const whole = first && last ? pick(first.start, last.start, true) : null
+  // Keep the lookup tied to the selection object, including its position.
+  // An old network response must not appear on a second use of the same word.
+  const lookup = useMemo(
+    () => (sel && !ignored ? prepareLookup(sel, saved, onlineContext) : null),
+    [sel, saved, ignored, onlineContext],
+  )
+  const target = lookup?.target
+  const result = lookup?.ready || (answer && answer.lookup === lookup ? answer.result : undefined)
+  const label = result?.text || ''
+  const failed = !!lookup && answer?.lookup === lookup && !result
   const [position, setPosition] = useState(page + 1)
   const [small, mobile] = useState(false)
+  const inline =
+    display.inlineTranslations && canSee && !ignored && !mode && range === null && (!small || panel)
+      ? inlineMeaning(sel, result)
+      : ''
+  const inlineRef = useRef<HTMLSpanElement>(null)
+  // An online result can arrive after the initial selection has scrolled into view.
+  useLayoutEffect(() => {
+    const pair = inlineRef.current
+    if (!pair || !inline || settingsOpen) return
+    const rect = pair.getBoundingClientRect()
+    if (rect.bottom <= 0 || rect.top >= window.innerHeight + rect.height) return
+    const top = (tools.current?.closest('.toolbar')?.getBoundingClientRect().bottom || 0) + 10
+    const bottom =
+      (small && side.current ? side.current.getBoundingClientRect().top : window.innerHeight) - 12
+    if (rect.top < top || rect.bottom > bottom) {
+      const room = Math.max(0, bottom - top - rect.height)
+      window.scrollBy(0, rect.top - top - room / 2)
+    }
+  }, [inline, sel, small, settingsOpen])
   const encounter = useEncounters(
     p.cloud,
     page,
@@ -162,27 +191,27 @@ export default function Reader(p: Props) {
   )
   useEffect(() => {
     const media = window.matchMedia('(max-width: 860px)')
-    const change = () => mobile(media.matches)
+    // In either installed app a full-width iPad can keep translations beside
+    // the book in portrait. Split View switches back to the phone sheet.
+    const tablet = window.matchMedia('(min-width: 744px)')
+    const change = () => mobile(media.matches &&
+      !((document.documentElement.dataset.noxiApp === 'ios' || document.documentElement.dataset.installed) && tablet.matches))
     change()
+    window.addEventListener('noxi:attached', change)
     media.addEventListener('change', change)
-    try {
-      const pref = JSON.parse(localStorage.getItem('lumi-display') || '{}')
-      if (pref.size) font(pref.size)
-      if (pref.serif === false) face(false)
-      if (pref.highlightVersion === 2 && pref.colors === false) toggle(false)
-    } catch {}
-    return () => media.removeEventListener('change', change)
+    tablet.addEventListener('change', change)
+    return () => {
+      window.removeEventListener('noxi:attached', change)
+      media.removeEventListener('change', change)
+      tablet.removeEventListener('change', change)
+    }
   }, [])
-  function preferences(s: number, f: boolean, c: boolean) {
-    font(s)
-    face(f)
-    toggle(c)
-    try {
-      localStorage.setItem(
-        'lumi-display',
-        JSON.stringify({ size: s, serif: f, colors: c, highlightVersion: 2 }),
-      )
-    } catch {}
+  function updateDisplay(patch: Partial<ReadingDisplay>) {
+    const next = { ...display, ...patch }
+    setDisplay(next)
+    for (const field of displayFields) {
+      if (next[field] !== display[field]) write(displayKey(field), next[field])
+    }
   }
   const place = useCallback(
     (at: number) => {
@@ -196,30 +225,59 @@ export default function Reader(p: Props) {
     },
     [page, current, tokens],
   )
-  const remember = useCallback(
-    (at: number) => {
-      const pos = place(at)
+  const recordPosition = useCallback(
+    (pos: Position) => {
+      pending.current = null
+      scrolling.current = false
       lastPosition.current = pos.when
       write(`pos:${id}`, pos)
       if (cache.current['current:id'] !== id) write('current:id', id)
     },
-    [write, id, place, cache],
+    [write, id, cache],
+  )
+  const remember = useCallback(
+    (at: number) => recordPosition(place(at)),
+    [place, recordPosition],
   )
   const visibleWord = useCallback(() => {
-    const elements = document.querySelectorAll<HTMLElement>('[data-at]')
-    for (const el of elements) {
-      const rect = el.getBoundingClientRect()
-      if (rect.bottom > Math.min(window.innerHeight * 0.24, 165)) return Number(el.dataset.at)
+    const elements = document.querySelectorAll<HTMLElement>('.prose [data-at]')
+    const threshold = Math.min(window.innerHeight * 0.24, 165)
+    let low = 0
+    let high = elements.length
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2)
+      if (elements[mid].getBoundingClientRect().bottom > threshold) high = mid
+      else low = mid + 1
     }
-    return tokens.at(-1)?.start || 0
+    return elements[low] ? Number(elements[low].dataset.at) : tokens.at(-1)?.start || 0
   }, [tokens])
-  function switchFocus() {
+  function readingAnchor() {
     const at = visibleWord()
     const anchor = document.querySelector<HTMLElement>('[data-at="' + at + '"]')
-    const top = anchor?.getBoundingClientRect().top || 0
-    focusAnchor.current = { at, top }
+    return { at, top: anchor?.getBoundingClientRect().top || 0 }
+  }
+  function openSettings() {
+    if (window.scrollY > 0) settingsAnchor.current = readingAnchor()
+    marks(false)
+    showSettings(true)
+  }
+  // Apply edits from a second device without losing the visible sentence.
+  useLayoutEffect(() => {
+    if (!displayFields.some((field) => display[field] !== accountSettings[field])) return
+    if (window.scrollY > 0 && !settingsAnchor.current) settingsAnchor.current = readingAnchor()
+    setDisplay(accountSettings)
+  }, [accountSettings, display])
+  // Reflow can move the current sentence by several screenfuls at larger sizes.
+  useLayoutEffect(() => {
+    const before = settingsAnchor.current
+    if (settingsOpen || !before) return
+    settingsAnchor.current = null
+    const anchor = document.querySelector<HTMLElement>('[data-at="' + before.at + '"]')
+    if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before.top)
+  }, [settingsOpen, display])
+  function switchFocus() {
+    focusAnchor.current = readingAnchor()
     stopAudio()
-    menu(false)
     marks(false)
     begin(null)
     setFocus(!focus)
@@ -238,18 +296,21 @@ export default function Reader(p: Props) {
     const target = focus ? exitButton : enterButton
     target.current?.focus({ preventScroll: true })
   }, [focus, tokens])
-  useEffect(() => {
-    if (!initial.current) return
-    const { at } = initial.current
-    if (at > 0 || p.start) jump(at)
-    if (p.start) remember(at)
-    initial.current = undefined
-  }, [])
+  useLayoutEffect(() => {
+    if (opened.current) return
+    opened.current = true
+    if (initial && (initial.at > 0 || p.start)) jump(initial.at)
+    // Only a successfully loaded reader counts as opening a text. Refresh
+    // recency even when the reader leaves without selecting or scrolling.
+    remember(initial?.at ?? 0)
+  }, [initial, p.start, remember])
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
-    let user = false
     const start = () => {
-      user = true
+      scrolling.current = true
+    }
+    const pointer = (e: PointerEvent) => {
+      if (e.target === document.documentElement) start()
     }
     const keyScroll = (e: KeyboardEvent) => {
       if (
@@ -258,45 +319,56 @@ export default function Reader(p: Props) {
       )
         start()
     }
-    window.addEventListener('keydown', keyScroll)
-    const move = () => {
-      if (!user) return
+    const flush = () => {
       clearTimeout(timer)
-      timer = setTimeout(() => {
-        remember(visibleWord())
-        user = false
-      }, 450)
+      scrolling.current = false
+      const pos = pending.current
+      pending.current = null
+      if (pos && (cache.current[`pos:${id}`]?.when || 0) <= pos.when) recordPosition(pos)
     }
+    const move = () => {
+      if (!scrolling.current) return
+      // Capture before navigation can reset scrollY or remove the reader DOM.
+      pending.current = place(visibleWord())
+      clearTimeout(timer)
+      timer = setTimeout(flush, 450)
+    }
+    window.addEventListener('keydown', keyScroll)
+    window.addEventListener('pointerdown', pointer)
     window.addEventListener('wheel', start)
     window.addEventListener('touchmove', start)
     window.addEventListener('scroll', move)
+    window.addEventListener('pagehide', flush)
+    window.addEventListener('noxi:pause', flush)
+    document.addEventListener('visibilitychange', flush)
     return () => {
-      clearTimeout(timer)
       window.removeEventListener('keydown', keyScroll)
+      window.removeEventListener('pointerdown', pointer)
       window.removeEventListener('wheel', start)
       window.removeEventListener('touchmove', start)
       window.removeEventListener('scroll', move)
+      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('noxi:pause', flush)
+      document.removeEventListener('visibilitychange', flush)
+      flush()
     }
-  }, [remember, visibleWord])
+  }, [cache, id, place, recordPosition, visibleWord])
   useStudyClock(track, true)
   useEffect(() => {
     const check = (e: PointerEvent) => {
-      if (!tools.current?.contains(e.target as Node)) {
-        marks(false)
-        menu(false)
-      }
+      if (!tools.current?.contains(e.target as Node)) marks(false)
     }
     document.addEventListener('pointerdown', check)
     return () => document.removeEventListener('pointerdown', check)
   }, [])
-  function choose(selection: Selection | null) {
+  function choose(selection: Selection | null, anchor?: number) {
     if (!selection) return
     if (selection.q.length > 3200) {
       toast('Choose up to 3,200 characters at a time.')
       return
     }
     encounter(selection.start, selection.end)
-    select(selection)
+    select({ ...selection, anchor })
     begin(null)
     edit(false)
     pop(true)
@@ -311,6 +383,7 @@ export default function Reader(p: Props) {
     }
     if (small && side.current) {
       requestAnimationFrame(() => {
+        if (inlineRef.current) return
         const el = document.querySelector<HTMLElement>('.word.chosen')
         if (!el || !side.current) return
         const rect = el.getBoundingClientRect(),
@@ -320,15 +393,21 @@ export default function Reader(p: Props) {
       })
     }
   }
-  const act = useRef(choose)
-  act.current = choose
+  function chooseWords(a: number, b: number) {
+    // Explicit drags and the two-tap Phrase tool always keep their endpoints.
+    const expression = a === b && range === null ? expressions.get(a) : undefined
+    if (expression) choose(pick(expression.first.start, expression.last.start), a)
+    else choose(pick(a, b))
+  }
+  const act = useRef(chooseWords)
+  act.current = chooseWords
   useEffect(() => {
     function end() {
       const v = dragRef.current
       if (v) {
         dragRef.current = null
         dragging(null)
-        act.current(pick(v.a, v.b))
+        act.current(v.a, v.b)
       }
     }
     function cancel() {
@@ -345,24 +424,22 @@ export default function Reader(p: Props) {
     }
   }, [pick])
   useEffect(() => {
-    if (!sel || ignored || !canSee || label || (!panel && small)) return
+    if (!lookup || lookup.ready || !canSee || (!panel && small)) return
     let active = true
-    setAnswer({ key, text: '', error: false })
-    translate(sel.q)
-      .then((en) => {
-        if (active) setAnswer({ key, text: en, error: false })
+    lookup.resolve()
+      .then((result) => {
+        if (active) setAnswer({ lookup, result })
       })
       .catch(() => {
-        if (active) setAnswer({ key, text: '', error: true })
+        if (active) setAnswer({ lookup })
       })
     return () => {
       active = false
     }
-  }, [sel, key, canSee, panel, small, retry, label, ignored])
+  }, [lookup, canSee, panel, small, retry])
   function clear() {
-    if (bookmarks || display) {
+    if (bookmarks) {
       marks(false)
-      menu(false)
       return
     }
     if (mode) {
@@ -378,16 +455,18 @@ export default function Reader(p: Props) {
     pop(false)
     point(null)
   }
-  function saveLevel(n: number, en = label) {
+  function saveLevel(n: number, edited?: string) {
     if (!sel || !key || cache.current[`ignored:${key}`]) return
     const k = `word:${key}` as const
     const now = Date.now(),
       prev = cache.current[k]
+    const specific = edited !== undefined || result?.source === 'context' || result?.source === 'suggestion'
     const value: Vocab = {
       text: sel.q,
-      en: en.trim(),
+      en: (edited ?? label).trim(),
       level: n,
       context: sel.context,
+      contextAt: specific || !result ? target?.at : prev?.contextAt,
       book: id,
       created: prev?.created || now,
       updated: now,
@@ -395,12 +474,21 @@ export default function Reader(p: Props) {
       interval: 0,
       reviews: prev?.reviews || 0,
     }
-    p.rate(value)
-    if (!value.en && canSee)
-      translate(sel.q)
-        .then((result) => {
+    // A familiarity change in another sentence must not silently replace
+    // the learner's example or translation. An explicit edit updates the card.
+    const keepCard = prev?.en && target && edited === undefined && !sameOccurrence(target, prev)
+    p.rate(keepCard && prev ? { ...prev, level: n } : value)
+    if (!keepCard && !value.en && canSee && lookup)
+      lookup.resolve()
+        .then((reading) => {
           const v = cache.current[k]
-          if (v && !v.en && !cache.current[`ignored:${key}`]) write(k, { ...v, en: result })
+          if (
+            v && !v.en && v.context === value.context && v.contextAt === value.contextAt &&
+            !cache.current[`ignored:${key}`]
+          ) {
+            const contextual = reading.source === 'suggestion' || reading.source === 'context'
+            write(k, { ...v, en: reading.text, contextAt: contextual ? target?.at : undefined })
+          }
         })
         .catch(() => toast('Level saved. Add an English meaning in Vocabulary.'))
     if (small) {
@@ -415,7 +503,7 @@ export default function Reader(p: Props) {
     focus ? switchFocus : clear,
   )
   useEffect(() => {
-    if (!focus) return
+    if (!focus || settingsOpen) return
     const turn = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -425,9 +513,10 @@ export default function Reader(p: Props) {
     }
     window.addEventListener('keydown', turn)
     return () => window.removeEventListener('keydown', turn)
-  }, [focus, page, pages])
+  }, [focus, settingsOpen, page, pages])
   function jumpPage(to: number, where?: Position) {
     if (to < 0 || to >= pages.length) return
+    if (to !== page) impact(db['prefs:haptics'] !== false)
     stopAudio()
     setPage(to)
     edit(false)
@@ -437,14 +526,12 @@ export default function Reader(p: Props) {
     begin(null)
     marks(false)
     point(where?.at ?? null)
-    lastPosition.current = Date.now()
-    write(`pos:${id}`, {
+    recordPosition({
       at: where?.at || 0,
       page: to,
       label: where?.label || pages[to].slice(0, 65),
-      when: lastPosition.current,
+      when: Date.now(),
     })
-    write('current:id', id)
     if (where) jump(where.at)
     else window.scrollTo(0, 0)
   }
@@ -459,8 +546,10 @@ export default function Reader(p: Props) {
       first && el && el.top >= top && el.bottom < window.innerHeight ? first.start : visibleWord()
     const saved = place(at)
     write(`mark:${id}`, saved)
+    impact(db['prefs:haptics'] !== false, 'light')
+    animateMark((n) => n + 1)
     marks(false)
-    toast('Bookmark saved · ' + bookmarkPercent(pages, saved, frequencies.total) + ' through')
+    toast('Bookmark saved · ' + bookmarkPercent(pages, saved, frequencies.total) + ' through', true)
   }
   function notepad() {
     if (!notes || (small && !panel)) {
@@ -487,6 +576,13 @@ export default function Reader(p: Props) {
       )
     const level = wordLevel(db, t.key)
     const phrase = ranges.get(t.start)
+    const expression = expressions.get(t.start)
+    const description = level === null ? 'Ignored' : level === 0 ? 'New word' : levels[level]
+    const hint =
+      expression && range === null
+        ? expression.kind + ' · ' + current.slice(expression.first.start, expression.last.end)
+        : undefined
+    const savedLine = phrase && phrase > 1 && level !== null && level !== 1
     const selected =
       small && !panel && range === null
         ? false
@@ -494,23 +590,26 @@ export default function Reader(p: Props) {
           ? t.start >= Math.min(drag.a, drag.b) && t.start <= Math.max(drag.a, drag.b)
           : sel && t.start >= sel.start && t.end <= sel.end
     const marked = mark?.at === t.start && mark.page === page
+    const annotated = !!inline && t.start === sel?.start
+    const wordClass =
+      (level === null ? 'word ignored' : 'word l' + (colors ? level : 1)) +
+      (colors && (expression || savedLine)
+        ? ' phraseLine ' + (phrase && phrase > 1 ? 'phrase' + phrase : 'phraseAuto')
+        : '') +
+      (selected ? (saved && !drag ? ' chosen rated' : ' chosen') : '') +
+      (linked ? (context ? ' linkedContext' : ' linkedRomanian') : '') +
+      (marked ? ' marked' : '') +
+      (spot === t.start ? ' spot' : '')
     return (
       <span
         key={t.start}
         role="button"
         tabIndex={0}
         data-at={t.start}
-        aria-description={level === null ? 'Ignored' : level === 0 ? 'New word' : levels[level]}
-        className={
-          (level === null ? 'word ignored' : 'word l' + (colors ? level : 1)) +
-          (colors && level !== null && level !== 1 && phrase && phrase > 1
-            ? ' phraseLine phrase' + phrase
-            : '') +
-          (selected ? (saved && !drag ? ' chosen rated' : ' chosen') : '') +
-          (linked ? (context ? ' linkedContext' : ' linkedRomanian') : '') +
-          (marked ? ' marked' : '') +
-          (spot === t.start ? ' spot' : '')
-        }
+        title={hint}
+        aria-description={hint ? description + '. ' + hint : description}
+        ref={annotated ? inlineRef : undefined}
+        className={annotated ? 'inlinePair' : wordClass}
         onPointerDown={(e) => {
           touch.current = e.pointerType !== 'mouse'
           if (touch.current || e.button !== 0) return
@@ -531,16 +630,31 @@ export default function Reader(p: Props) {
             ['touch', 'pen'].includes((e.nativeEvent as PointerEvent).pointerType) ||
             touch.current
           )
-            choose(pick(range ?? t.start, t.start))
+            chooseWords(range ?? t.start, t.start)
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            choose(pick(range ?? t.start, t.start))
+            chooseWords(range ?? t.start, t.start)
           }
         }}
       >
-        {t.raw}
+        {annotated ? (
+          <>
+            {/* Keep line breaks stable during a drag. The card announces the result. */}
+            <span
+              className="inlineMeaning"
+              lang="en"
+              aria-hidden="true"
+              style={drag ? { visibility: 'hidden' } : undefined}
+            >
+              {inline}
+            </span>
+            <span className={wordClass}>{t.raw}</span>
+          </>
+        ) : (
+          t.raw
+        )}
       </span>
     )
   }
@@ -555,8 +669,30 @@ export default function Reader(p: Props) {
     return parts
   }
   const remote = db[`pos:${id}`]
+  const settingsTrigger = (
+    <button
+      ref={settingsButton}
+      className="tool type"
+      aria-label="Reading settings"
+      aria-haspopup="dialog"
+      title="Reading settings and accessibility"
+      onClick={openSettings}
+    >
+      Aa <ChevronDown size={15} />
+    </button>
+  )
   return (
     <>
+      {settingsOpen && (
+        <ReadingSettings switches={p.switches}
+          display={display}
+          change={updateDisplay}
+          close={() => {
+            showSettings(false)
+            requestAnimationFrame(() => settingsButton.current?.focus({ preventScroll: true }))
+          }}
+        />
+      )}
       {remote && remote.when > lastPosition.current && (
         <div className="alert remote">
           Your place changed on another device.{' '}
@@ -580,7 +716,7 @@ export default function Reader(p: Props) {
             title={xpLabel(p.progress.remaining) + ' to level ' + (p.progress.level + 1)}
           >
             <Star /> <span>Lv. {p.progress.level}</span>
-            <b>{xpLabel(p.progress.total)}</b>
+            <b><Count value={p.progress.total} format={xpLabel} /></b>
           </button>
         </div>
         <div className="row tools" ref={tools}>
@@ -594,87 +730,32 @@ export default function Reader(p: Props) {
             <Maximize2 />
             <span>Focus</span>
           </button>
+          {!focus && settingsTrigger}
           <div className="relative">
-            <button
-              aria-label="Reading settings"
-              className={'tool type ' + (display ? 'picked' : '')}
-              onClick={() => {
-                menu(!display)
-                marks(false)
-              }}
-            >
-              Aa <ChevronDown size={15} />
-            </button>
-            {display && (
-              <div className="popover settings panel">
-                <h3>Reading settings</h3>
-                <div className="row spread">
-                  Text size{' '}
-                  <div className="row">
-                    <button
-                      className="outline"
-                      aria-label="Smaller text"
-                      disabled={size <= 16}
-                      onClick={() => preferences(size - 1, serif, colors)}
-                    >
-                      −
-                    </button>
-                    {size}
-                    <button
-                      className="outline"
-                      aria-label="Larger text"
-                      disabled={size >= 32}
-                      onClick={() => preferences(size + 1, serif, colors)}
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-                <div className="tabs">
-                  <button
-                    className={serif ? 'active' : ''}
-                    onClick={() => preferences(size, true, colors)}
-                  >
-                    Serif
-                  </button>
-                  <button
-                    className={!serif ? 'active' : ''}
-                    onClick={() => preferences(size, false, colors)}
-                  >
-                    Sans serif
-                  </button>
-                </div>
-                <label className="row spread">
-                  Highlights
-                  <input
-                    type="checkbox"
-                    checked={colors}
-                    onChange={() => preferences(size, serif, !colors)}
-                  />
-                </label>
-                <small className="newLegend">
-                  <i />
-                  Blue marks unrated words. Press 1 to mark a word as known, or use Ignore word to
-                  skip names and numbers.
-                </small>
-              </div>
-            )}
-          </div>
-          <div className="relative">
-            <button
+            {p.switches && !mark ? (
+              <label className="tool bookmarkTool tapChoice">
+                <input type="checkbox" {...{ switch: '' }} checked={false}
+                  aria-label="Save bookmark" onChange={saveMark} />
+                <Bookmark /><span>Bookmark</span>
+              </label>
+            ) : <button
               aria-label={mark ? 'Bookmark options' : 'Save bookmark'}
+              aria-expanded={mark ? bookmarks : undefined}
               className={'tool bookmarkTool ' + (mark ? 'picked' : '')}
               title={mark ? 'Bookmarked at ' + markedPercent : 'Save bookmark'}
               onClick={() => {
-                menu(false)
                 if (mark) marks(!bookmarks)
                 else saveMark()
               }}
             >
-              <Bookmark fill={mark ? 'currentColor' : 'none'} />
+              <Bookmark
+                key={markAction}
+                className={markAction ? (mark ? 'pinBookmark' : 'unpinBookmark') : undefined}
+                fill={mark ? 'currentColor' : 'none'}
+              />
               <span>{mark ? 'Bookmarked' : 'Bookmark'}</span>
               {mark && <b>{markedPercent}</b>}
-            </button>
+            </button>}
             {bookmarks && mark && (
               <div className="popover markmenu panel">
                 <strong>
@@ -692,6 +773,8 @@ export default function Reader(p: Props) {
                 <button
                   onClick={() => {
                     write(`mark:${id}`, null)
+                    impact(db['prefs:haptics'] !== false)
+                    animateMark((n) => n + 1)
                     marks(false)
                   }}
                 >
@@ -712,9 +795,14 @@ export default function Reader(p: Props) {
           </button>
         </div>
       </div>
-      <div className={'readergrid' + (focus ? ' focusReader' : '')}>
+      <div
+        className={'readergrid' + (focus ? ' focusReader' : '')}
+        data-contrast={display.contrast}
+        style={readingStyle(display)}
+      >
         {focus && (
           <div className="exitStrip">
+            {settingsTrigger}
             <button
               ref={exitButton}
               className="tool exitFocus"
@@ -773,6 +861,16 @@ export default function Reader(p: Props) {
                 {Math.max(1, Math.ceil(total / 150))} min read
               </div>
               <div className="row studyActions">
+                <button
+                  className={'tool inlineSwitch' + (display.inlineTranslations ? ' picked' : '')}
+                  aria-pressed={display.inlineTranslations}
+                  aria-label="Inline translations"
+                  title="Show the English meaning above a selected word"
+                  onClick={() => updateDisplay({ inlineTranslations: !display.inlineTranslations })}
+                >
+                  {display.inlineTranslations ? <Check /> : <Type />}
+                  Inline translations
+                </button>
                 <BilingualToggle on={bilingual} toggle={() => dual(!bilingual)} starter={starter} />
                 <TranslationTest
                   key={page}
@@ -787,11 +885,7 @@ export default function Reader(p: Props) {
                 />
               </div>
             </div>
-            <div
-              className={'prose ' + (serif ? 'serif' : '')}
-              lang="ro"
-              style={{ fontSize: size / 16 + 'rem' }}
-            >
+            <div className="prose" lang="ro" key={page}>
               {chapter?.page === page &&
                 normalize(current.split('\n', 1)[0]) !== normalize(chapter.title) && (
                   <h2 className="chapterHeading">{chapter.title}</h2>
@@ -811,6 +905,7 @@ export default function Reader(p: Props) {
                   }}
                   study={(a, b) => choose(pick(a, b))}
                   db={db}
+                  setLayout={(layout) => write('prefs:parallelLayout', layout)}
                   id={id}
                   page={page}
                   hidden={!canSee}
@@ -950,6 +1045,29 @@ export default function Reader(p: Props) {
             {sel ? (
               <>
                 <div className="definition">
+                  {match && anchor && (isExpression || first === last) && !mode && (
+                    <div className="tabs phraseSwitch" role="group" aria-label="Translation scope">
+                      <button
+                        className={isExpression ? 'active' : ''}
+                        aria-pressed={isExpression}
+                        onClick={() => {
+                          if (!isExpression)
+                            choose(pick(match.first.start, match.last.start), anchor.start)
+                        }}
+                      >
+                        {match.kind}
+                      </button>
+                      <button
+                        className={!isExpression ? 'active' : ''}
+                        aria-pressed={!isExpression}
+                        onClick={() => {
+                          if (isExpression) choose(pick(anchor.start))
+                        }}
+                      >
+                        Word · <span lang="ro">{anchor.raw}</span>
+                      </button>
+                    </div>
+                  )}
                   <div className="voiceTitle">
                     <h3 lang="ro" className={sel.q.length > 32 ? 'long' : ''}>
                       {sel.q}
@@ -974,6 +1092,9 @@ export default function Reader(p: Props) {
                     </button>
                   ) : mode ? (
                     <div className="edit">
+                      {target && saved?.en && !sameOccurrence(target, saved) && (
+                        <small>Saving replaces the meaning and example on your vocabulary card.</small>
+                      )}
                       <textarea
                         rows={2}
                         maxLength={4000}
@@ -1005,7 +1126,13 @@ export default function Reader(p: Props) {
                       ) : failed ? (
                         <span>
                           Translation unavailable.{' '}
-                          <button className="link" onClick={() => again(retry + 1)}>
+                          <button
+                            className="link"
+                            onClick={() => {
+                              setAnswer(null)
+                              again(retry + 1)
+                            }}
+                          >
                             Retry
                           </button>{' '}
                           or{' '}
@@ -1024,7 +1151,7 @@ export default function Reader(p: Props) {
                           .
                         </span>
                       ) : (
-                        <span>Translating…</span>
+                        <Placeholder label={target && onlineContext ? 'Checking sentence…' : 'Translating…'} />
                       )}
                       <button
                         className="icon"
@@ -1037,6 +1164,28 @@ export default function Reader(p: Props) {
                         <Pencil />
                       </button>
                     </div>
+                  )}
+                  {target && result && !ignored && canSee && !mode && (
+                    <div className="contextInfo">
+                      <details key={sel.start}>
+                        <summary>{readingLabels[result.source]}</summary>
+                        <p lang="ro">
+                          {target.sentence.slice(0, target.at)}
+                          <mark>{target.word}</mark>
+                          {target.sentence.slice(target.at + target.word.length)}
+                        </p>
+                        {result.english && <p lang="en">{result.english}</p>}
+                      </details>
+                      {saved?.en && saved.en !== label && (
+                        <p>On your card · <span>{saved.en}</span></p>
+                      )}
+                    </div>
+                  )}
+                  {isExpression && match?.literal && !ignored && canSee && !mode && (
+                    <details className="literalMeaning" key={sel.start}>
+                      <summary>Literal meaning</summary>
+                      <p>{match.literal}</p>
+                    </details>
                   )}
                   {!ignored && canSee && !mode && (
                     <WordInfo
@@ -1051,8 +1200,8 @@ export default function Reader(p: Props) {
                       className="link"
                       title="Select a phrase"
                       onClick={() => {
-                        if (first) {
-                          begin(first.start)
+                        if (anchor) {
+                          begin(anchor.start)
                           pop(false)
                         }
                       }}
@@ -1064,8 +1213,8 @@ export default function Reader(p: Props) {
                     <button
                       className="link"
                       onClick={() => {
-                        if (whole && whole.q === sel.q && first) choose(pick(first.start))
-                        else if (whole) choose(whole)
+                        if (whole && whole.q === sel.q && anchor) choose(pick(anchor.start))
+                        else if (whole) choose(whole, anchor?.start)
                       }}
                     >
                       <TextQuote />
@@ -1086,7 +1235,7 @@ export default function Reader(p: Props) {
                         <small>Press 1–4</small>
                       )}
                     </div>
-                    <LevelButtons
+                    <LevelButtons switches={p.switches}
                       active={saved?.level}
                       change={saveLevel}
                       disabled={mode || !canSee}
@@ -1126,8 +1275,8 @@ export default function Reader(p: Props) {
                   Reading tip
                 </h3>
                 <p>
-                  Word ratings apply across all texts. Drag to select a phrase or tap a word and
-                  choose <b>Phrase</b>.
+                  {recognise && 'Tap a dotted expression for its meaning or switch to one word. '}
+                  Drag to select your own phrase or tap a word and choose <b>Phrase</b>.
                 </p>
               </div>
               <img src="/nox-reading.svg" alt="" />

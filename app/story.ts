@@ -77,3 +77,11 @@ export function gloss(s: string) {
   const k = normalize(s)
   return Object.hasOwn(dict, k) ? dict[k] : ''
 }
+
+// A copy of the bundled single-word entries keeps download time independent
+// of book length, even for multi-million-character texts.
+export function offlineGlossary(): Record<string, string> {
+  const local: Record<string, string> = {}
+  for (const [k, v] of Object.entries(dict)) if (!k.includes(' ')) local['local:' + k] = v
+  return local
+}

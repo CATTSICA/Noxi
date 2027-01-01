@@ -1,6 +1,7 @@
 'use client'
+import { BusyMark } from './motion'
 import { useEffect, useRef, useState } from 'react'
-import { LoaderCircle, Play, Square, Turtle, Volume2 } from 'lucide-react'
+import { Play, Square, Turtle, Volume2 } from 'lucide-react'
 import { pronounce, type SoundState } from './pronunciation'
 type Style = 'prompt' | 'page' | 'selection' | 'word' | 'card'
 export function AudioPrompt({
@@ -36,7 +37,7 @@ export function AudioPrompt({
   }
   const icon =
     status?.phase === 'loading' ? (
-      <LoaderCircle className="spin" />
+      <BusyMark />
     ) : busy ? (
       <Square fill="currentColor" />
     ) : page ? (

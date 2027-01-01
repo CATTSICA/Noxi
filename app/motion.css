@@ -1,0 +1,411 @@
+:root {
+  --noxi-ease: cubic-bezier(.2, .75, .24, 1);
+}
+.statValue {
+  font-variant-numeric: tabular-nums;
+}
+.motionSr {
+  user-select: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.loadingPage {
+  padding: 24px 0 42px;
+}
+.loadingNoxi {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  font-weight: 600;
+  color: var(--deep);
+  margin: 0 auto 22px;
+}
+.loadingCat {
+  display: block;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  transform-origin: 50% 80%;
+}
+.importStatus .loadingCat {
+  width: 36px;
+  height: 36px;
+}
+.catBlink {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.skGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 26px);
+  align-items: stretch;
+}
+.skGrid .panel {
+  padding: clamp(22px, 2.4vw, 36px);
+}
+.skGrid .skPrimary {
+  background: var(--wash);
+}
+.openingText .skGrid {
+  align-items: start;
+}
+.openingText .skPrimary {
+  background: var(--surface);
+  min-height: 65vh;
+}
+.placeholderText {
+  display: inline-block;
+  max-width: 100%;
+  width: 7em;
+  vertical-align: middle;
+}
+.placeholderText.multiline {
+  display: grid;
+  width: 100%;
+  gap: .85em;
+}
+.skLine {
+  background: var(--sk-tone, var(--line));
+  position: relative;
+  display: block;
+  height: .76em;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.skGrid .multiline {
+  margin-block: 2rem;
+  gap: 1.25rem;
+}
+.skGrid .skTitle {
+  height: 1.65rem;
+  width: 63%;
+}
+.skGrid .skAction {
+  width: min(165px, 90%);
+  height: 44px;
+  border-radius: 12px;
+}
+.skPrimary, .skTitle, .skAction {
+  --sk-tone: color-mix(in srgb, var(--purple) 18%, transparent);
+}
+.placeholderText.multiline .skLine:nth-child(odd) {
+  width: 89%;
+}
+.placeholderText.multiline .skLine:last-child {
+  width: 59%;
+}
+.homeFinding {
+  --sk-tone: #ffffff40;
+  margin: 22px 0 30px;
+}
+.bookmain .placeholderText, .monitor dd .placeholderText {
+  width: 5em;
+}
+.parallelEnglish .placeholderText {
+  width: 84%;
+}
+.busyMark {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.25em;
+  height: 1em;
+  align-items: center;
+  justify-content: space-between;
+  vertical-align: middle;
+}
+.busyMark > i {
+  height: .3em;
+  width: .3em;
+  background: currentColor;
+  border-radius: 50%;
+}
+.completeArt {
+  position: relative;
+}
+.successMark {
+  vertical-align: middle;
+  width: 1.6em;
+  height: 1.6em;
+  flex: none;
+  overflow: visible;
+}
+.completeArt .successMark {
+  position: absolute;
+  bottom: 6px;
+  right: -14px;
+  width: 54px;
+  height: 54px;
+}
+.toast .successMark {
+  width: 30px;
+  height: 30px;
+}
+.monitor .successMark, .monitor [role='status'] .busyMark {
+  margin-right: 8px;
+}
+.filterBookmark {
+  fill-opacity: 0;
+}
+[aria-pressed='true'] .filterBookmark {
+  fill-opacity: 1;
+}
+@media (max-width: 860px) {
+  .skGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .openingText .skGrid > :last-child {
+    display: none;
+  }
+}
+
+/* Keep stationary defaults for reduced motion and devices without a motion preference API. */
+@media (prefers-reduced-motion: no-preference) {
+  main.shell > :is(.page, .homePage, .monitor, .empty, .loadingPage) {
+    animation: noxiPage .26s var(--noxi-ease);
+  }
+  /* Only opacity changes over the reader, preserving word coordinates during resume. */
+  .readergrid, .toolbar, .prose, .homeQuote, dialog[open]::backdrop {
+    animation: noxiFade .22s ease-out;
+  }
+  dialog[open], .practiceCard, .practiceCard > h3, .answerResult, .testScore, .selectedDay {
+    animation: noxiPage .24s var(--noxi-ease);
+  }
+  .toast, .rangebar, .lookupBar {
+    animation: noxiRise .24s var(--noxi-ease);
+  }
+  .loadingCat {
+    animation: noxiTilt 2.35s ease-in-out 2;
+  }
+  .catBlink {
+    animation: noxiBlink 2.35s ease-in-out 2;
+  }
+  .catGaze {
+    animation: noxiRead 2.35s ease-in-out 2;
+  }
+  .busyMark > i {
+    animation: noxiDots 1.05s ease-in-out 4;
+  }
+  .busyMark > i:nth-child(2) {
+    animation-delay: .12s;
+  }
+  .busyMark > i:last-child {
+    animation-delay: .24s;
+  }
+  .skLine::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 12%, #ffffff59, transparent 88%);
+    animation: noxiShine 1.55s ease-in-out 3;
+    transform: translateX(-100%);
+  }
+  [data-theme='dark'] .skLine::after {
+    opacity: .24;
+  }
+  .progress > i, .homeTrack > span, .monitorDays i {
+    transform-origin: left center;
+    transition: width .45s var(--noxi-ease);
+    animation: noxiFill .48s var(--noxi-ease);
+  }
+  .bars div > span {
+    animation: noxiGrow .48s var(--noxi-ease);
+    transform-origin: bottom;
+    transition: height .45s var(--noxi-ease);
+  }
+  .successMark > circle, .reviewComplete .completeArt > img, .homeWeek .studied svg,
+  .rate .saved svg, .choice.correct > svg {
+    transform-origin: center;
+    animation: noxiPop .4s var(--noxi-ease);
+  }
+  .successMark > path {
+    stroke-dasharray: 1;
+    animation: noxiCheck .25s ease-out .13s backwards;
+  }
+  .successMark g {
+    transform-origin: center;
+    animation: noxiSpark .52s var(--noxi-ease) .08s backwards;
+  }
+  .reviewComplete > h2, .reviewComplete > p {
+    animation: noxiRise .26s var(--noxi-ease) .09s backwards;
+  }
+  .pinBookmark, [aria-pressed='true'] .filterBookmark {
+    animation: noxiBookmark .42s var(--noxi-ease);
+  }
+  .unpinBookmark {
+    animation: noxiUnpin .29s var(--noxi-ease);
+  }
+  .filterBookmark, .bookmarkRow svg {
+    transition: fill-opacity .18s ease, transform .2s var(--noxi-ease);
+  }
+  .bookmarkRow:is(:hover, :focus-visible) svg {
+    transform: translateY(-2px) rotate(-7deg);
+  }
+  .popover {
+    transform-origin: top right;
+    animation: noxiExpand .2s var(--noxi-ease);
+  }
+  .xpHelp summary svg, select + svg {
+    transition: transform .22s var(--noxi-ease);
+  }
+  select:open + svg {
+    transform: rotate(180deg);
+  }
+  .chapterSelect select:open + svg {
+    transform: translateY(-50%) rotate(180deg);
+  }
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      overflow-clip-margin: 6px;
+      block-size: 0;
+      opacity: 0;
+      transition: block-size .22s var(--noxi-ease), opacity .17s ease, content-visibility .22s allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+  @supports not ((interpolate-size: allow-keywords) and selector(details::details-content)) {
+    details[open] > :not(summary) {
+      transform-origin: top;
+      animation: noxiExpand .2s var(--noxi-ease);
+    }
+  }
+  .homeCover, .homeThumb, .bookmain img, .bookart > svg {
+    transition: transform .32s var(--noxi-ease);
+  }
+  .homeFeature:focus-within .homeCover {
+    transform: translateY(-4px) rotate(2deg);
+  }
+  .homeBook:focus-visible .homeThumb {
+    transform: translateY(-2px) rotate(-3deg);
+  }
+  .bookmain:focus-visible :is(img, .bookart > svg) {
+    transform: scale(1.035);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .homeFeature:hover .homeCover {
+    transform: translateY(-4px) rotate(2deg);
+  }
+  .homeBook:hover .homeThumb {
+    transform: translateY(-2px) rotate(-3deg);
+  }
+  .bookmain:hover > img {
+    transform: scale(1.035);
+  }
+  .bookmain:hover .photoCover img, .bookmain:hover .bookart svg {
+    transform: translateY(-3px) rotate(-2deg) scale(1.04);
+  }
+  /* Keep the native select and keyboard handling. Touch browsers keep their system menus. */
+  @supports (appearance: base-select) and selector(select::picker(select)) {
+    :is(.dropdown, .selectlevel, .chapterSelect) select,
+    :is(.dropdown, .selectlevel, .chapterSelect) select::picker(select) {
+      appearance: base-select;
+    }
+    :is(.dropdown, .selectlevel, .chapterSelect) select::picker-icon {
+      display: none;
+    }
+    :is(.dropdown, .selectlevel, .chapterSelect) select::picker(select) {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 5px;
+      margin-block: 5px;
+      box-shadow: 0 10px 24px #29145221;
+      transform-origin: top;
+      animation: noxiExpand .18s var(--noxi-ease);
+    }
+    :is(.dropdown, .selectlevel, .chapterSelect) option {
+      padding: 9px 12px;
+      border-radius: 7px;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+    :is(.dropdown, .selectlevel, .chapterSelect) option:is(:hover, :checked, :focus-visible) {
+      background: var(--wash);
+      color: var(--deep);
+    }
+  }
+}
+
+@keyframes noxiPage {
+  from { opacity: 0; translate: 0 7px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes noxiFade {
+  from { opacity: .16; }
+  to { opacity: 1; }
+}
+@keyframes noxiRise {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes noxiExpand {
+  from { opacity: 0; transform: translateY(-3px) scaleY(.95); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+@keyframes noxiFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes noxiGrow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes noxiShine {
+  to { transform: translateX(100%); }
+}
+@keyframes noxiDots {
+  0%, 62%, 100% { opacity: .55; transform: translateY(0); }
+  31% { opacity: 1; transform: translateY(-.16em); }
+}
+@keyframes noxiTilt {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: translateY(-2px) rotate(-4deg); }
+  73% { transform: rotate(3deg); }
+}
+@keyframes noxiRead {
+  0%, 65%, 100% { transform: translateX(0); }
+  14%, 77% { transform: translateX(-4px); }
+  51%, 92% { transform: translateX(4px); }
+}
+@keyframes noxiBlink {
+  0%, 54%, 62%, 100% { transform: scaleY(1); }
+  58% { transform: scaleY(.08); }
+}
+@keyframes noxiPop {
+  0% { opacity: 0; transform: scale(.72); }
+  58% { opacity: 1; transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+@keyframes noxiSpark {
+  0% { opacity: 0; transform: scale(.45) rotate(-15deg); }
+  62% { opacity: 1; transform: scale(1.18) rotate(4deg); }
+  100% { transform: scale(1); }
+}
+@keyframes noxiCheck {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes noxiBookmark {
+  0% { transform: translateY(-3px) scale(.8); fill-opacity: .15; }
+  47% { transform: translateY(1px) scale(1.22) rotate(-7deg); }
+  76% { transform: scale(.95) rotate(3deg); }
+  100% { transform: scale(1); fill-opacity: 1; }
+}
+@keyframes noxiUnpin {
+  from { transform: scale(1.15); fill: currentColor; fill-opacity: 1; }
+  65% { transform: translateY(-3px) scale(.82); fill: currentColor; fill-opacity: 0; }
+  to { transform: scale(1); fill-opacity: 0; }
+}

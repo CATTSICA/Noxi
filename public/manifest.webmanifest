@@ -1,13 +1,23 @@
 {
+  "id": "/",
   "name": "Noxi · Romanian Reader",
   "short_name": "Noxi",
+  "description": "Read Romanian, save English meanings and practise your words across devices.",
+  "lang": "en",
   "start_url": "/",
-  "theme_color": "#7053bb",
+  "scope": "/",
+  "theme_color": "#7050c8",
   "background_color": "#f8f7fb",
   "display": "standalone",
+  "categories": ["education", "books", "productivity"],
   "icons": [
-    { "src": "/noxi-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/noxi-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/favicon.svg?noxi", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "/noxi-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/noxi-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/noxi-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Continue reading", "url": "/#reader" },
+    { "name": "My library", "url": "/#library" },
+    { "name": "Review flashcards", "url": "/#flashcards" }
   ]
 }

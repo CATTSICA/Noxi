@@ -1,9 +1,11 @@
 'use client'
+import { BusyMark, Count, LoadingPage, Placeholder, SuccessMark } from './motion'
 import { stopAudio } from './pronunciation'
 import { AudioPrompt } from './audio-prompt'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BookOpen,
+  House,
   EyeOff,
   Library,
   Sun,
@@ -13,7 +15,6 @@ import {
   BookMarked,
   CloudCheck,
   CloudOff,
-  LoaderCircle,
   Plus,
   ChevronLeft,
   Check,
@@ -34,6 +35,10 @@ import {
   CalendarClock,
 } from 'lucide-react'
 import { useCloud, type Cloud } from './sync'
+import { ReminderLink, ReminderSettings } from './reminders'
+import { usePhone, impact } from './haptics'
+import { AppLink, AppSettings, usePWA } from './pwa'
+import { useIOS } from './ios'
 import { starter, story, normalize } from './story'
 import {
   levels,
@@ -71,15 +76,29 @@ import {
 
 import Importer from './importer'
 import LibraryPage from './library'
+import Home from './home'
+import { HealthDashboard, UsageDashboard } from './monitoring'
+import { readingHistory } from './reading-history'
 
 const nav = [
+  ['Home', House],
   ['Library', Library],
   ['Reader', BookOpen],
   ['Vocabulary', BookMarked],
   ['Flashcards', Layers],
   ['Statistics', ChartNoAxesColumn],
 ] as const
-type Screen = (typeof nav)[number][0]
+const reports = [
+  ['Statistics', 'Study progress'],
+  ['Health', 'Data health'],
+  ['Usage', 'API usage'],
+] as const
+type Screen = (typeof nav)[number][0] | (typeof reports)[number][0]
+const shortNames: Partial<Record<Screen, string>> = {
+  Vocabulary: 'Words',
+  Flashcards: 'Cards',
+  Statistics: 'Stats',
+}
 const texts: Record<string, string> = { cluj: story }
 const promises: Record<string, Promise<string> | undefined> = {}
 function loadText(id: string) {
@@ -120,7 +139,7 @@ export function useText(id: string) {
     retry: () => again((n) => n + 1),
   }
 }
-const pages = nav.map(([title]) => title)
+const pages: Screen[] = [...nav.map(([title]) => title), 'Health', 'Usage']
 export function Dialog({
   title,
   close,
@@ -141,6 +160,7 @@ export function Dialog({
   }, [])
   return (
     <dialog
+      aria-label={title}
       ref={ref}
       onCancel={close}
       onClick={(e) => {
@@ -193,36 +213,44 @@ export function LevelButtons({
   change,
   disabled = false,
   dueCard,
+  switches = false,
   betterThan = 0,
 }: {
   active?: number
   change: (n: number) => void
   disabled?: boolean
   dueCard?: Vocab
+  switches?: boolean
   betterThan?: number
 }) {
   return (
     <div className="levels">
-      {nums.map((n) => (
-        <button
-          key={n}
-          className={'level l' + n + (active === n ? ' on' : '')}
-          aria-pressed={n === active}
-          disabled={disabled}
-          onClick={() => change(n)}
-        >
+      {nums.map((n) => {
+        const name = 'level l' + n + (active === n ? ' on' : '')
+        const contents = <>
           <span className="leveldot" />
           {levels[n]}
           {active === n && <Check size={16} />}
           {dueCard && <span className="interval">{intervalText(dueCard, n)}</span>}
           {n < betterThan && <span className="points">+{points[n]} XP</span>}
           <kbd>{n}</kbd>
-        </button>
-      ))}
+        </>
+        return switches ? (
+          <label key={n} className={name + ' tapChoice'}>
+            <input type="checkbox" {...{ switch: '' }} checked={active === n} disabled={disabled}
+              aria-label={levels[n]} onChange={() => change(n)} />
+            {contents}
+          </label>
+        ) : (
+          <button key={n} className={name} aria-pressed={n === active}
+            disabled={disabled} onClick={() => change(n)}>{contents}</button>
+        )
+      })}
     </div>
   )
 }
 export function Empty({
+  complete = false,
   title,
   children,
   action,
@@ -230,10 +258,13 @@ export function Empty({
   title: string
   children: ReactNode
   action?: ReactNode
+  complete?: boolean
 }) {
   return (
-    <div className="empty panel">
-      <img src="/nox-reading.svg" alt="" />
+    <div className={'empty panel' + (complete ? ' reviewComplete' : '')}>
+      {complete ? (
+        <div className="completeArt"><img src="/nox-reading.svg" alt="" /><SuccessMark /></div>
+      ) : <img src="/nox-reading.svg" alt="" />}
       <h2>{title}</h2>
       <p>{children}</p>
       {action}
@@ -257,6 +288,7 @@ export function useHotkeys(choose: (n: number) => void, esc?: () => void) {
   }, [choose, esc])
 }
 export type Shared = {
+  switches?: boolean
   ignored: Map<string, string>
   setIgnored: (text: string, value: boolean) => void
   encounters: Map<string, number>
@@ -264,7 +296,7 @@ export type Shared = {
   book: Doc
   books: Doc[]
   words: Vocab[]
-  toast: (s: string) => void
+  toast: (s: string, success?: boolean) => void
   add: () => void
   go: (x: Screen) => void
   open: (book: Doc, pos?: Position) => void
@@ -279,7 +311,11 @@ export default function ReaderApp({ owner }: { owner: string }) {
   }, [owner])
   const cloud = useCloud(owner),
     { ready, db, status, write } = cloud
-  const [screen, setScreen] = useState<Screen>('Reader')
+  const app = usePWA(owner, cloud)
+  const phone = usePhone()
+  const [preferences, showPreferences] = useState(false)
+  const [appPanel, showAppPanel] = useState(false)
+  const [screen, setScreen] = useState<Screen>('Home')
   const [doc, choose] = useState<{ id: string; pos?: Position; launch: number } | null>(null)
   const [importing, showImport] = useState(false),
     [info, showInfo] = useState(false)
@@ -293,12 +329,13 @@ export default function ReaderApp({ owner }: { owner: string }) {
     } catch {}
   }, [ready, theme])
   const themeAction = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<{ text: string; success: boolean; id: number } | null>(null)
+  const notice = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const toast = useCallback((s: string) => {
-    setMessage(s)
+  const toast = useCallback((text: string, success = false) => {
+    setMessage({ text, success, id: ++notice.current })
     if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => setMessage(''), 3000)
+    timer.current = setTimeout(() => setMessage(null), 3000)
   }, [])
   const books = useMemo(
     () => [
@@ -319,30 +356,35 @@ export default function ReaderApp({ owner }: { owner: string }) {
     write(`ignored:${key}`, value ? text : null)
     toast(value ? 'Ignored across all books. Restore in Vocabulary.' : 'Restored across all books.')
   }
-  const book = books.find((b) => b.id === (doc?.id || db['current:id'])) || starter
+  const { featured, recent } = useMemo(() => readingHistory(books, db), [books, db])
+  const book = books.find((b) => b.id === doc?.id) || featured
   const { body, error, retry } = useText(book.id)
   useEffect(() => {
-    if (ready && !doc) choose({ id: book.id, launch: 0 })
-  }, [ready, doc, book.id])
+    if (ready && screen === 'Reader' && doc?.id !== book.id) choose({ id: book.id, launch: 0 })
+  }, [ready, screen, doc?.id, book.id])
+  const navigate = useCallback((s: Screen) => {
+    // A bookmark passed to open() is a one-time destination. Returning via
+    // history should use the current reading position, too.
+    if (s !== 'Reader') choose(null)
+    stopAudio()
+    setScreen(s)
+    window.scrollTo(0, 0)
+  }, [])
   useEffect(() => {
     const hash = () => {
-      const hit = pages.find((p) => p.toLowerCase() === location.hash.slice(1))
-      setScreen(hit || 'Reader')
-      window.scrollTo(0, 0)
+      const hit = pages.find((p) => p.toLowerCase() === location.hash.slice(1).toLowerCase())
+      navigate(hit || 'Home')
     }
     hash()
     window.addEventListener('hashchange', hash)
     return () => window.removeEventListener('hashchange', hash)
-  }, [])
+  }, [navigate])
   const go = (s: Screen) => {
-    if (s !== 'Reader') choose((prev) => (prev?.pos ? { ...prev, pos: undefined } : prev))
-    stopAudio()
-    setScreen(s)
-    history.pushState(null, '', '#' + s.toLowerCase())
-    window.scrollTo(0, 0)
+    navigate(s)
+    const hash = '#' + s.toLowerCase()
+    if (location.hash !== hash) history.pushState(null, '', hash)
   }
   const open = (b: Doc, pos?: Position) => {
-    write('current:id', b.id)
     choose({ id: b.id, pos, launch: Date.now() })
     go('Reader')
   }
@@ -365,6 +407,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
   function rate(item: Vocab, review = false) {
     const key = normalize(item.text)
     if (cloud.cache.current[`ignored:${key}`]) return 0
+    impact(cloud.cache.current['prefs:haptics'] !== false, 'light')
     const previous = cloud.cache.current[`word:${key}`]
     const now = Date.now()
     const value =
@@ -379,12 +422,13 @@ export default function ReaderApp({ owner }: { owner: string }) {
     if (earned || !cloud.cache.current[`xp:${key}`]) write(`xp:${key}`, ledger)
     if (earned) {
       const lvl = levelProgress(progress.total + earned)
-      if (lvl.level > progress.level) toast('Level ' + lvl.level + ' reached!')
+      if (lvl.level > progress.level) toast('Level ' + lvl.level + ' reached!', true)
     }
     return earned
   }
   const encounters = useMemo(() => encounterCounts(db), [db])
   const shared = {
+    switches: phone.switches && db['prefs:haptics'] !== false,
     ignored,
     setIgnored,
     encounters,
@@ -400,26 +444,44 @@ export default function ReaderApp({ owner }: { owner: string }) {
     progress,
     rate,
   }
+  useIOS({
+    screen, ready, status, pending: cloud.pending, theme, level: progress.level, xp: progress.total,
+  }, (command) => {
+    const target = pages.find((item) => item === command)
+    if (target) go(target)
+    else if (command === 'Sync') cloud.refresh()
+    else if (command === 'Import' && ready) showImport(true)
+    else if (command === 'Profile') showInfo(true)
+    else if (command === 'Settings' && screen === 'Reader')
+      document.querySelector<HTMLButtonElement>('.tool.type')?.click()
+  })
+  const reporting = reports.some(([id]) => id === screen)
+  const activeSection = reporting ? 'Statistics' : screen
+  useEffect(() => {
+    if (screen === 'Health' || screen === 'Usage') cloud.refresh()
+  }, [screen, cloud.refresh])
   const latest = books.find((b) => b.id === db['current:id'])
   const syncing = status === 'Syncing' || status === 'Saving'
   return (
     <>
       <header className="top">
         <div className="shell topinner">
-          <button className="logo" onClick={() => go('Library')} aria-label="Noxi library">
+          <button className="logo" onClick={() => go('Home')} aria-label="Noxi home">
             <img src="/favicon.svg?noxi" alt="" width="43" height="43" />
             Noxi
           </button>
-          <nav>
+          <nav aria-label="Main">
             {nav.map(([name, Icon]) => (
               <button
-                className={screen === name ? 'active' : ''}
-                aria-current={screen === name ? 'page' : undefined}
+                className={activeSection === name ? 'active' : ''}
+                aria-label={name}
+                aria-current={activeSection === name ? 'page' : undefined}
                 key={name}
                 onClick={() => go(name)}
               >
                 <Icon />
-                {name}
+                <span className="navFull">{name}</span>
+                <span className="navShort">{shortNames[name] || name}</span>
               </button>
             ))}
           </nav>
@@ -431,7 +493,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
               onClick={cloud.refresh}
             >
               {syncing ? (
-                <LoaderCircle className="spin" />
+                <BusyMark />
               ) : status === 'Synced' ? (
                 <CloudCheck />
               ) : (
@@ -464,15 +526,32 @@ export default function ReaderApp({ owner }: { owner: string }) {
         </div>
       </header>
       <main className="shell">
-        {status === 'Retry sync' && (
+        {!app.online ? (
+          <div className="alert" role="status">
+            Offline · {cloud.queueSaved ? 'Changes will sync when you reconnect.' : 'Device storage full. Keep Noxi open until you reconnect.'}{' '}
+            {!!app.saved.length && cloud.queueSaved && <button className="link" onClick={() => location.reload()}>Open saved books</button>}
+          </div>
+        ) : status === 'Retry sync' && (
           <div className="alert" role="alert">
             Your changes haven’t synced yet. Check your connection.{' '}
             <button className="link" onClick={cloud.refresh}>
               Try again
             </button>
+            {screen !== 'Health' && (
+              <button className="link" onClick={() => go('Health')}>Data health</button>
+            )}
           </div>
         )}
-        {ready && doc && screen === 'Reader' && latest && book.id !== latest.id && (
+        {reporting && (
+          <div className="reportLinks" role="group" aria-label="Statistics sections">
+            {reports.map(([id, title]) => (
+              <button key={id} onClick={() => go(id)} aria-current={screen === id ? 'page' : undefined}>
+                {title}
+              </button>
+            ))}
+          </div>
+        )}
+        {ready && doc && body && screen === 'Reader' && latest && book.id !== latest.id && (
           <div className="alert remote">
             You opened “{latest.title}” on another device.{' '}
             <button className="link" onClick={() => open(latest)}>
@@ -480,12 +559,19 @@ export default function ReaderApp({ owner }: { owner: string }) {
             </button>
           </div>
         )}
-        {!ready || !doc ? (
-          <div className="loader">
-            <LoaderCircle className="spin" />
-            Opening your library…
-          </div>
-        ) : screen === 'Reader' ? (
+        {screen === 'Health' ? (
+          <HealthDashboard cloud={cloud} owner={owner} />
+        ) : screen === 'Usage' ? (
+          <UsageDashboard cloud={cloud} />
+        ) : !ready || (screen === 'Reader' && doc?.id !== book.id) ? (
+          <LoadingPage reader={screen === 'Reader'}>
+            {screen === 'Reader' ? 'Opening text…' : 'Opening your library…'}
+          </LoadingPage>
+        ) : screen === 'Home' ? (
+          <Home {...shared} body={body} error={error} retry={retry} recent={recent}
+            reminderLink={<ReminderLink open={() => showPreferences(true)} studied={progress.days.has(day())} />}
+            appLink={<AppLink app={app} open={() => showAppPanel(true)} />} />
+        ) : screen === 'Reader' && doc ? (
           error ? (
             <Empty
               title="Couldn’t load this text"
@@ -503,7 +589,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
               Check your connection and try again.
             </Empty>
           ) : !body ? (
-            <div className="loader">Opening text…</div>
+            <LoadingPage reader>Opening text…</LoadingPage>
           ) : (
             <Reader key={book.id + doc.launch} {...shared} body={body} start={doc.pos} />
           )
@@ -528,9 +614,20 @@ export default function ReaderApp({ owner }: { owner: string }) {
             write(`book:${b.id}`, b)
             showImport(false)
             open(b)
-            toast('Added to your library')
+            toast('Added to your library', true)
           }}
         />
+      )}
+      {preferences && (
+        <Dialog title="Reminders & feedback" close={() => showPreferences(false)}>
+          <ReminderSettings owner={owner} cloud={cloud} available={app.available}
+            installed={app.installed} native={app.native} studied={progress.days.has(day())} />
+        </Dialog>
+      )}
+      {appPanel && (
+        <Dialog title="Noxi on this device" close={() => showAppPanel(false)}>
+          <AppSettings app={app} books={books} />
+        </Dialog>
       )}
       {info && (
         <Dialog title="Your reading space" close={() => showInfo(false)}>
@@ -543,6 +640,20 @@ export default function ReaderApp({ owner }: { owner: string }) {
               </p>
             </div>
           </div>
+          {ready && <button className="outline" onClick={() => { showInfo(false); showPreferences(true) }}>
+            Reminders & feedback
+          </button>}
+          {ready && !app.native && (
+            <button className="outline" onClick={() => { showInfo(false); showAppPanel(true) }}>
+              {app.installed ? 'Manage offline books' : 'Install Noxi & read offline'}
+            </button>
+          )}
+          <h3>Continue reading</h3>
+          <p>
+            Select the Noxi logo or Home to return to your dashboard. Continue reading opens
+            your most recent text and marks the last word you selected or scrolled to.
+            Bookmarks stay separate, so you can keep a second place in the same text.
+          </p>
           <h3>Reading on another device</h3>
           <p>
             Open this site with the same ChatGPT account. Your library, folders, tags, theme and
@@ -562,11 +673,23 @@ export default function ReaderApp({ owner }: { owner: string }) {
           >
             Copy private link
           </button>
+          <h3>Reading accessibility</h3>
+          <p>
+            Open <strong>Aa</strong> in the reader or in focus mode to adjust fonts, text sizes,
+            spacing and contrast. These settings sync across your devices. Reset appearance keeps
+            your highlights, phrase recognition and online lookup preferences.
+          </p>
           <h3>Translations</h3>
           <p>
-            Noxi checks your saved meanings and its glossary first. It reuses translations for up to
-            90 days in this browser and across devices on your account. Only missing translations
-            go to MyMemory, which has a daily limit.
+            Tap a word to see how it’s used in that sentence. Expand the label below its meaning
+            to see the example. If a match is uncertain, Noxi shows a suggestion or a general
+            meaning. A different meaning on your vocabulary card stays visible.
+          </p>
+          <p>
+            Noxi checks local clues first. Online sentence lookup can send the sentence around
+            a selected word to MyMemory. Turn it off in Reading settings to send only the word
+            for individual lookups. Translations are reused for up to 90 days on your account.
+            MyMemory has a daily limit.
           </p>
           <h3>Romanian audio</h3>
           <p>
@@ -578,6 +701,12 @@ export default function ReaderApp({ owner }: { owner: string }) {
           <a className="link" href="/romanian/credits.txt" target="_blank" rel="noreferrer">
             Audio sources and licences
           </a>
+          <h3>Expressions and idioms</h3>
+          <p>
+            Tap any word in a dotted phrase to translate it as a whole. Choose <strong>Word</strong>
+            {' '}to study just the word you tapped. Noxi recognises common Romanian expressions
+            and short phrases you save. You can turn this off in Reading settings.
+          </p>
           <h3>Reading shortcuts</h3>
           <p>
             Click a word or drag across a phrase. On touchscreens, tap a word, choose{' '}
@@ -603,8 +732,9 @@ export default function ReaderApp({ owner }: { owner: string }) {
         </Dialog>
       )}
       {message && (
-        <div className="toast" role="status">
-          {message}
+        <div className="toast" role="status" key={message.id}>
+          {message.success && <SuccessMark />}
+          {message.text}
         </div>
       )}
     </>
@@ -863,7 +993,7 @@ function Vocabulary(p: Shared) {
             </button>
           )}
           <p lang="ro">{edit.context}</p>
-          <LevelButtons
+          <LevelButtons switches={p.switches}
             active={edit.level}
             change={(level) => select({ ...edit, level, due: 0, interval: 0 })}
           />
@@ -1127,7 +1257,8 @@ function Review(p: Shared) {
               </button>
             </div>
           </div>
-          <div className="progress">
+          <div className="progress" role="progressbar" aria-label="Cards reviewed"
+            aria-valuenow={done} aria-valuemax={session.length + done}>
             <i style={{ width: (100 * done) / (session.length + done) + '%' }} />
           </div>
           <PracticeCard
@@ -1141,7 +1272,7 @@ function Review(p: Shared) {
             show={() => flip(true)}
           >
             <h3>
-              {current.en || lookup || (busy ? 'Looking up the meaning…' : 'No saved meaning')}
+              {current.en || lookup || (busy ? <Placeholder label="Looking up the meaning…" /> : 'No saved meaning')}
             </h3>
             {!current.en && !lookup && !busy && (
               <button
@@ -1157,7 +1288,7 @@ function Review(p: Shared) {
             <p>How well did you know it?</p>
             <div className="reviewGrading">
               <small>Next review</small>
-              <LevelButtons
+              <LevelButtons switches={p.switches}
                 dueCard={current}
                 change={grade}
                 betterThan={
@@ -1172,13 +1303,15 @@ function Review(p: Shared) {
       ) : (
         <Empty
           title="Review complete"
+          complete={done > 0}
           action={
             <button className="primary" onClick={() => start(null)}>
               Back to decks
             </button>
           }
         >
-          You reviewed {done} {done === 1 ? 'card' : 'cards'} and earned {xpLabel(earned)}.
+          You reviewed <Count value={done} enter /> {done === 1 ? 'card' : 'cards'} and earned{' '}
+          <Count value={earned} format={xpLabel} enter />.
           {upcoming.length > 0 && (
             <span className="nextDue">Next review · {dueText(upcoming[0].due, now)}</span>
           )}
@@ -1198,12 +1331,11 @@ function Statistics({ progress, words, books }: Shared) {
     pc = words.length - wc
   const week = Array.from({ length: 7 }, (_, i) => dayBefore(6 - i))
   const peak = Math.max(60, ...week.map((d) => days.get(day(d))?.seconds || 0))
-  const time = duration
   const stats = [
-    [BookMarked, words.length, 'Saved entries'],
-    [Clock3, time(total), 'Active reading'],
-    [Layers, reviews, 'Cards reviewed'],
-    [ChartNoAxesColumn, streak, 'Day streak'],
+    [BookMarked, words.length, 'Saved entries', undefined],
+    [Clock3, total, 'Active reading', duration],
+    [Layers, reviews, 'Cards reviewed', undefined],
+    [ChartNoAxesColumn, streak, 'Day streak', undefined],
   ] as const
   return (
     <div className="page">
@@ -1217,10 +1349,10 @@ function Statistics({ progress, words, books }: Shared) {
         </p>
       )}
       <div className="metrics">
-        {stats.map(([Icon, n, title]) => (
+        {stats.map(([Icon, n, title, format]) => (
           <div key={title} className="panel metric">
             <Icon />
-            <strong>{n}</strong>
+            <strong><Count value={n} format={format} enter /></strong>
             <span>{title}</span>
           </div>
         ))}
@@ -1234,7 +1366,7 @@ function Statistics({ progress, words, books }: Shared) {
               const t = days.get(day(d))?.seconds || 0
               return (
                 <div key={day(d)}>
-                  <small>{time(t)}</small>
+                  <small><Count value={t} format={duration} /></small>
                   <span style={{ height: Math.max(3, (140 * t) / peak) }} />
                   <small>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</small>
                 </div>
@@ -1245,7 +1377,7 @@ function Statistics({ progress, words, books }: Shared) {
         <div className="panel stat">
           <h2>Familiarity</h2>
           <p>
-            {wc} {wc === 1 ? 'word' : 'words'} · {pc}{' '}
+            <Count value={wc} /> {wc === 1 ? 'word' : 'words'} · <Count value={pc} />{' '}
             {pc === 1 ? 'phrase or sentence' : 'phrases and sentences'}
           </p>
           {nums.map((n) => {
@@ -1255,7 +1387,7 @@ function Statistics({ progress, words, books }: Shared) {
                 <div className="row">
                   <i className="leveldot" />
                   {levels[n]}
-                  <b>{count}</b>
+                  <b><Count value={count} /></b>
                 </div>
                 <div className="progress">
                   <i style={{ width: (count * 100) / Math.max(1, words.length) + '%' }} />

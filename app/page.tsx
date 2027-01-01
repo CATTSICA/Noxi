@@ -1,3 +1,4 @@
+import { SignedOut } from './pwa'
 import { getChatGPTUser, chatGPTSignInPath } from './chatgpt-auth'
 import ReaderApp from './noxi'
 export const dynamic = 'force-dynamic'
@@ -6,10 +7,12 @@ export default async function Page() {
   if (!user && process.env.NODE_ENV !== 'development')
     return (
       <main>
+        <SignedOut />
         <a href={chatGPTSignInPath('/')} target="_top">
           Sign in to Noxi
         </a>
       </main>
     )
-  return <ReaderApp owner={user?.userId || 'preview'} />
+  const owner = user?.userId || 'preview'
+  return <ReaderApp key={owner} owner={owner} />
 }

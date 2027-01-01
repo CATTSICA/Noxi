@@ -8,6 +8,8 @@ function objectKey(owner: string, id: string, cover?: string) {
 export async function GET(req: Request) {
   const owner = await identity(req)
   if (!owner) return fail()
+  const expected = req.headers.get('x-noxi-account')
+  if (expected && expected !== encodeURIComponent(owner)) return fail('Account changed. Reopen Noxi.', 409)
   const params = new URL(req.url).searchParams
   const id = params.get('id') || ''
   const cover = params.get('cover') || undefined
@@ -18,7 +20,7 @@ export async function GET(req: Request) {
         headers: {
           'Content-Type': cover ? 'image/jpeg' : 'text/plain; charset=utf-8',
           'X-Content-Type-Options': 'nosniff',
-          'Cache-Control': 'private, max-age=86400, immutable',
+          'Cache-Control': 'private, no-store',
         },
       })
     : fail('Text unavailable. Refresh to try again.', 404)

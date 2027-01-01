@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/lora'
 import './globals.css'
@@ -7,6 +7,17 @@ import './dark.css'
 import './study.css'
 import './books.css'
 import './translation-test.css'
+import './accessibility.css'
+import './home.css'
+import './monitoring.css'
+import './motion.css'
+import './mobile.css'
+import './pwa.css'
+import './reminders.css'
+export const viewport: Viewport = {
+  width: 'device-width', initialScale: 1, viewportFit: 'cover',
+  themeColor: '#7050c8',
+}
 export const metadata: Metadata = {
   title: 'Noxi · Romanian Reader',
   description: 'Read in Romanian, learn new words and review them in your own library.',
@@ -21,7 +32,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(localStorage.getItem('lumi-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}",
+              "if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.documentElement.dataset.installed='true';try{if(localStorage.getItem('lumi-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}",
           }}
         />
       </head>

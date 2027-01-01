@@ -1,0 +1,109 @@
+.homeToday .dailyLink {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: 14px;
+  gap: 12px;
+  text-align: left;
+  color: var(--deep);
+  background: var(--wash);
+}
+.dailyLink:hover {
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+.dailyLink small, .dailyTime small {
+  display: block;
+  line-height: 1.4;
+  font-weight: 450;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.dailySummary {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 12px;
+  background: var(--wash);
+  padding: 16px;
+  border-radius: 16px;
+}
+.dailySummary > svg, .dailyTime small {
+  color: var(--deep);
+}
+.reminderSettings .dailySummary p {
+  color: var(--ink);
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+.dailyTime, .dailyActions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block: 16px;
+}
+.dailyTime {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  justify-content: space-between;
+  font-weight: 650;
+}
+.dailyTime input[type="time"] {
+  min-height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--surface, white);
+  font: inherit;
+  font-size: 1rem;
+  padding: 6px 12px;
+  max-width: 100%;
+}
+.reminderSettings button {
+  min-height: 44px;
+}
+.reminderSettings [role="status"], .reminderSettings p.dailyStatus {
+  color: var(--deep);
+  overflow-wrap: anywhere;
+}
+input[type="checkbox"][switch] {
+  width: auto;
+  height: auto;
+  min-height: 28px;
+  min-width: 46px;
+}
+/* The visible word ratings and bookmark are custom labels for real controls.
+   A direct tap changes the same form field that receives keyboard input. */
+label.tapChoice {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  cursor: pointer;
+  gap: 8px;
+  line-height: 1.28;
+  touch-action: manipulation;
+}
+label.tapChoice > input[type="checkbox"][switch] {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tapChoice:focus-within {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
+.tapChoice:has(:disabled) {
+  opacity: .5;
+  cursor: default;
+}
+.tapChoice:active {
+  background: var(--wash);
+}

@@ -1,5 +1,7 @@
+import { checkSyncAccount } from './offline-queue'
+import { expressionGloss, scanExpressions } from './expressions'
 import { translationCache } from './translation-cache'
-import { requestTranslation, type Translation } from './translation'
+import { quotaError, requestTranslation, type Translation } from './translation'
 import type { Ledger } from './progress'
 import { normalize, gloss } from './story'
 export type Chapter = { title: string; at: number; depth: number }
@@ -21,6 +23,7 @@ export type Vocab = {
   created: number
   updated: number
   context: string
+  contextAt?: number
   due: number
   reviews: number
   interval: number
@@ -29,7 +32,9 @@ export type Vocab = {
 export type Position = { page: number; at: number; label: string; when: number }
 export type Activity = { seconds: number; reviews: number; reviewTime?: number; word?: string }
 export type Shelf = { folder: string; tags: string[] }
-export type Store = {
+export type Store = import('./usage').UsageStore & import('./account-display').DisplayStore & {
+  'prefs:haptics'?: boolean
+  'prefs:parallelLayout'?: 'stacked' | 'columns'
   [x: `ignored:${string}`]: string | undefined
   [x: `seen:${string}`]: Record<string, number> | undefined
   [x: `folder:${string}`]: string | undefined
@@ -60,17 +65,21 @@ export function dayBefore(n: number) {
   d.setDate(d.getDate() - n)
   return d
 }
-export async function post<T = unknown>(url: string, body: unknown, timeout = 30000): Promise<T> {
+export async function post<T = unknown>(url: string, body: unknown, timeout = 30000, owner?: string): Promise<T> {
   const controller = new AbortController(),
     timer = setTimeout(() => controller.abort(), timeout)
   try {
     const r = await fetch('/api/' + url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-noxi': '1' },
+      headers: {
+        'Content-Type': 'application/json', 'x-noxi': '1',
+        ...(owner ? { 'x-noxi-account': encodeURIComponent(owner) } : {}),
+      },
       body: JSON.stringify(body),
       signal: controller.signal,
-      keepalive: url === 'sync' && JSON.stringify(body).length < 12000,
+      keepalive: (url === 'sync' || url === 'usage') && JSON.stringify(body).length < 12000,
     })
+    if (url === 'sync' && owner) checkSyncAccount(r, owner)
     const val = (await r
       .json()
       .catch(() => ({ error: 'Please refresh the page and check your connection.' }))) as T & {
@@ -83,7 +92,7 @@ export async function post<T = unknown>(url: string, body: unknown, timeout = 30
   }
 }
 // Keep numbers selectable, including grouped thousands and decimal fractions.
-export const regex = /\p{N}+(?:[.,]\p{N}+)*|[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)*/gu
+export const regex = /\p{N}+(?:[.,]\p{N}+)*|[\p{L}\p{M}]+(?:[-‐‑’'][\p{L}\p{M}]+)*/gu
 export function activeWords(db: Store) {
   return Object.entries(db)
     .filter(([k]) => k.startsWith('word:') && !db[`ignored:${k.slice(5)}`])
@@ -97,7 +106,14 @@ export function ignoredWords(db: Store) {
 }
 export type Word = { raw: string; key: string; start: number; end: number; s: number }
 export type Line = { start: number; end: number; words: Word[] }
-export type Selection = { start: number; end: number; q: string; context: string }
+export type Selection = {
+  start: number
+  end: number
+  q: string
+  context: string
+  // UTF-16 offset in context, only for a single token selected in the reader.
+  contextAt?: number
+}
 export function splitPages(body: string, starts?: number[], chapters?: Chapter[]) {
   const pages: string[] = []
   let offset = 0,
@@ -201,6 +217,7 @@ export function parsePage(p: string) {
       end,
       q: p.slice(start, end).trim(),
       context: p.slice(sent.start, endContext).trim().slice(0, 3500),
+      contextAt: !whole && first === last ? start - sent.start : undefined,
     }
   }
   return { lines, words, pick }
@@ -246,24 +263,49 @@ export function schedule(v: Vocab, level: number, now = Date.now()): Vocab {
 }
 async function loadTranslation(q: string, reverse: boolean) {
   const result = await post<Translation | { useBrowser: true }>('translate', { q, reverse }, 14000)
-  return 'useBrowser' in result ? requestTranslation(q, reverse) : result
+  if (!('useBrowser' in result)) return result
+  let outcome = 'success'
+  try {
+    return await requestTranslation(q, reverse)
+  } catch (error) {
+    outcome = (error as Error).message === quotaError ? 'limited' : 'failed'
+    throw error
+  } finally {
+    void post('usage', { reverse, characters: Array.from(q).length, outcome }).catch(() => {})
+  }
 }
 let translations = translationCache('', loadTranslation)
 export function setTranslationOwner(owner: string) {
   translations = translationCache(owner, loadTranslation)
 }
 export function cached(q: string) {
-  return gloss(q) || translations.peek(q)
+  return expressionGloss(q)?.meaning || gloss(q) || translations.peek(q)
 }
 function chunks(q: string) {
+  const encoder = new TextEncoder()
+  const limit = 495
+  if (encoder.encode(q).length <= limit) return [q]
+  // Never send two halves of a known expression in separate requests.
+  const { words } = parsePage(q)
+  const { expressions } = scanExpressions(q, words, [], new Map())
+  const units: string[] = []
+  for (const token of q.matchAll(/\S+/gu)) {
+    const phrase = expressions.get(token.index!)
+    if (phrase && phrase.first.start < token.index!) units[units.length - 1] += ' ' + token[0]
+    else units.push(token[0])
+  }
   const arr: string[] = []
   let piece = ''
-  for (const w of q.split(/\s+/)) {
-    if (new TextEncoder().encode(piece + ' ' + w).length > 495) {
-      if (piece) arr.push(piece)
+  let bytes = 0
+  for (const unit of units) {
+    const size = encoder.encode(unit).length
+    if (piece && bytes + 1 + size > limit) {
+      arr.push(piece)
       piece = ''
+      bytes = 0
     }
-    piece += (piece ? ' ' : '') + w
+    bytes += size + (piece ? 1 : 0)
+    piece += (piece ? ' ' : '') + unit
   }
   if (piece) arr.push(piece)
   return arr
@@ -276,6 +318,7 @@ export async function translate(q: string) {
   if (known) return known
   const cache = translations
   const result: string[] = []
-  for (const piece of chunks(q.trim())) result.push(gloss(piece) || (await cache.get(piece)))
+  for (const piece of chunks(q.trim()))
+    result.push(expressionGloss(piece)?.meaning || gloss(piece) || (await cache.get(piece)))
   return result.join(' ')
 }

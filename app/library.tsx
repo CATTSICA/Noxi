@@ -1,4 +1,5 @@
 'use client'
+import { Count, Placeholder } from './motion'
 import { useMemo, useState } from 'react'
 import {
   Bookmark,
@@ -59,7 +60,7 @@ function FolderDialog({
     write(`folder:${id}`, name.trim())
     select(id)
     close()
-    p.toast(existing ? 'Folder renamed' : 'Folder created')
+    p.toast(existing ? 'Folder renamed' : 'Folder created', true)
   }
   if (removing && existing)
     return (
@@ -144,7 +145,7 @@ function OrganiseDialog({ book, p, close }: { book: Doc; p: LibraryProps; close:
       }
       edit.save(book.id)
       close()
-      p.toast('Library updated')
+      p.toast('Library updated', true)
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -206,9 +207,7 @@ export default function LibraryPage(p: LibraryProps) {
       forgetText(del.id)
       write(`shelf:${del.id}`, null)
       write(`book:${del.id}`, null)
-      if (p.book.id === del.id) {
-        write('current:id', 'cluj')
-      }
+      if (db['current:id'] === del.id) write('current:id', null)
       confirm(null)
       p.toast('Text removed')
     } catch {
@@ -338,7 +337,7 @@ export default function LibraryPage(p: LibraryProps) {
           aria-pressed={only}
           onClick={() => bookmarked(!only)}
         >
-          <Bookmark fill={only ? 'currentColor' : 'none'} />
+          <Bookmark className="filterBookmark" fill="currentColor" />
           Bookmarked
         </button>
         <label className="dropdown sortLibrary">
@@ -490,7 +489,9 @@ function BookCard({
           {b.author && <span className="bookAuthor">{b.author}</span>}
           {b.description && <span className="bookSummary">{b.description}</span>}
           <div className="row spread">
-            <strong>{body ? c.percent + '% known' : error ? 'Unavailable' : 'Counting…'}</strong>
+            <strong>
+              {body ? <><Count value={c.percent} />% known</> : error ? 'Unavailable' : <Placeholder label="Counting…" />}
+            </strong>
             <small>
               {body && c.n.toLocaleString('en-GB') + ' of ' + c.total.toLocaleString('en-GB')}
             </small>

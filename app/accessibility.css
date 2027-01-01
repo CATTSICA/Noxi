@@ -1,0 +1,431 @@
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('/fonts/IBMPlexSans_400Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('/fonts/IBMPlexSans_700Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/Nunito_400Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/Nunito_700Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Keep spacing out of the bilingual toolbar, navigation and vocabulary controls. */
+.readergrid .prose {
+  font-size: var(--reading-size);
+}
+.readergrid .prose > p,
+.readergrid .prose > .chapterHeading,
+.readergrid .prose .parallel .pair p,
+.readingSample,
+.readergrid .translation .answer > span,
+.readergrid .translation .edit textarea,
+.answerSample {
+  font-family: var(--reading-font);
+  font-weight: var(--reading-weight);
+  font-size: var(--reading-size);
+  line-height: var(--reading-line);
+  letter-spacing: var(--reading-letter);
+  word-spacing: var(--reading-word);
+  overflow-wrap: anywhere;
+}
+.readergrid .prose > p,
+.readergrid .prose > .chapterHeading,
+.readingSample p:not(:last-child) {
+  margin-bottom: var(--reading-paragraph);
+}
+.readergrid .prose > .chapterHeading {
+  font-size: 1.18em;
+  font-weight: 700;
+}
+.readergrid .parallel .pair + .pair {
+  margin-top: calc(var(--reading-paragraph) / 2);
+  padding-top: calc(var(--reading-paragraph) / 2);
+}
+.readergrid .parallel:not(.stacked) .pair {
+  column-gap: min(1.9em, 6vw);
+}
+.readergrid .translation .answer > span,
+.readergrid .translation .edit textarea,
+.answerSample {
+  font-size: var(--answer-size);
+  min-width: 0;
+}
+.readergrid .translation .voiceTitle h3 {
+  font-family: var(--reading-font);
+  font-size: max(clamp(1.3rem, 3vw, 1.8rem), var(--answer-size));
+  letter-spacing: var(--reading-letter);
+  word-spacing: var(--reading-word);
+}
+.readergrid .translation .voiceTitle h3.long {
+  font-size: var(--answer-size);
+}
+.exitStrip {
+  gap: 8px;
+}
+.exitStrip .type {
+  pointer-events: auto;
+  border-radius: 22px;
+}
+
+/* The colour samples, preview and reader all use the same light/dark palettes. */
+[data-contrast='standard'] {
+  --reading-paper: var(--surface);
+  --reading-ink: #302c39;
+}
+[data-theme='dark'] [data-contrast='standard'] {
+  --reading-ink: #faf8ff;
+}
+[data-contrast='soft'] {
+  --reading-paper: #faf2df;
+  --reading-ink: #574938;
+}
+[data-theme='dark'] [data-contrast='soft'] {
+  --reading-paper: #302923;
+  --reading-ink: #ebdcc3;
+}
+[data-contrast='high'] {
+  --reading-paper: #ffffff;
+  --reading-ink: #000000;
+  --reading-accent: #342083;
+  --reading-choice: #e4d8ff;
+  --reading-blue: #cce4ff;
+  --reading-green: #b6efd3;
+  --reading-yellow: #ffe193;
+  --reading-pink: #ffcbd5;
+}
+[data-theme='dark'] [data-contrast='high'] {
+  --reading-paper: #000000;
+  --reading-ink: #ffffff;
+  --reading-accent: #dfcfff;
+  --reading-choice: #392765;
+  --reading-blue: #173c64;
+  --reading-green: #104633;
+  --reading-yellow: #513800;
+  --reading-pink: #592136;
+}
+.readergrid:not([data-contrast='standard']) :is(.paper.panel, .translation.panel),
+.readingPreview,
+.readingContrast label {
+  background: var(--reading-paper);
+  color: var(--reading-ink);
+}
+.readergrid:not([data-contrast='standard']) :is(.prose, .answer, .voiceTitle h3, .pair .parallelEnglish),
+.readingSample p {
+  color: var(--reading-ink);
+}
+.readergrid[data-contrast='high'] :is(.paper, .translation) {
+  --muted: var(--reading-ink);
+  --deep: var(--reading-accent);
+  --purple: var(--reading-accent);
+  --badge-ink: var(--reading-ink);
+  --line: var(--reading-accent);
+}
+[data-contrast='high'] .word.l0 {
+  --color: var(--reading-blue);
+}
+[data-contrast='high'] .word.l2 {
+  --color: var(--reading-green);
+}
+[data-contrast='high'] .word.l3 {
+  --color: var(--reading-yellow);
+}
+[data-contrast='high'] .word.l4 {
+  --color: var(--reading-pink);
+}
+[data-contrast='high'] .word.phraseLine,
+[data-contrast='high'] .word.marked {
+  --phrase: var(--reading-accent);
+  text-decoration-color: var(--reading-accent);
+}
+.readergrid[data-contrast='high'] .word:is(.spot, .chosen.rated) {
+  outline-color: var(--reading-accent);
+}
+.readergrid[data-contrast='high'] .prose .word.chosen:not(.rated),
+.readergrid[data-contrast='high'] .parallel .pair :is(.word.linkedRomanian, .linkedEnglish) {
+  background: var(--reading-choice);
+  color: var(--reading-ink);
+  box-shadow: 0 0 0 2px var(--reading-accent);
+}
+.readergrid .prose :is(.word, .englishWord):focus-visible {
+  outline: 3px solid var(--reading-accent, var(--deep));
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .readergrid .prose :is(.chosen, .linkedRomanian, .linkedEnglish) {
+    outline: 2px solid Highlight;
+  }
+  .readergrid .prose :is(.word, .englishWord):focus-visible {
+    outline-color: CanvasText;
+  }
+}
+
+/* Keep the sample and actions in view while the control area scrolls. */
+dialog:has(.readingControls) {
+  width: min(94%, 640px);
+  max-height: 94dvh;
+}
+.dialogbody:has(.readingControls) {
+  --gutter: clamp(16px, 4vw, 28px);
+  max-height: 94dvh;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  padding: 16px 0 12px;
+  gap: 12px;
+}
+.dialogbody:has(.readingControls) > .row,
+.readingPreview {
+  margin-inline: var(--gutter);
+}
+.dialogbody:has(.readingControls) .icon {
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+.readingPreview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 16px;
+  height: clamp(7rem, 22dvh, 10.5rem);
+  align-content: safe center;
+  overflow: auto;
+  overflow-anchor: none;
+}
+.readingPreview:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: 2px;
+}
+.readingSample .word {
+  pointer-events: none;
+}
+.answerSample {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 14px;
+}
+.readingControls {
+  padding: 8px var(--gutter) 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.readingControls :is(select, input, button):focus-visible,
+.readingActions button:focus-visible {
+  outline-color: var(--deep);
+}
+.readingControls label,
+.readingControls legend {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.readingChoices,
+.readingSizes,
+.readingSpacing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+.readingChoices select {
+  appearance: auto;
+  min-height: 44px;
+  padding: 6px 10px;
+  margin-top: 6px;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+  background: var(--surface);
+  font-weight: 450;
+  font-size: 1rem;
+}
+.readingSlider label span {
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.readingSlider input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--deep);
+}
+.readingSlider .outline {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+  color: var(--deep);
+}
+.readingSizes .readingSlider > div {
+  margin-top: 6px;
+}
+.readingContrast {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.readingContrast legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.readingContrast > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.readingContrast label {
+  flex: 1 1 5.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 6px;
+  gap: 8px;
+  cursor: pointer;
+  border-radius: 10px;
+  color: var(--reading-ink);
+  border: 1px solid var(--muted);
+}
+.readingContrast label:has(:checked) {
+  border-color: var(--deep);
+  box-shadow: inset 0 0 0 1px var(--deep);
+}
+.readingContrast input {
+  accent-color: var(--deep);
+  margin: 0;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+.readingAids {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.readingAids label {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.readingAids input,
+.readingAids .newLegend i {
+  flex-shrink: 0;
+}
+.readingAids small {
+  display: block;
+  line-height: 1.5;
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+.readingAids .newLegend {
+  display: flex;
+}
+.readingActions {
+  flex-wrap: wrap;
+}
+.readingActions button {
+  min-height: 44px;
+}
+.readingActions .link {
+  color: var(--deep);
+}
+.readingActions .primary {
+  padding-inline: 24px;
+}
+@media (max-width: 560px) {
+  .readingSpacing,
+  .readingSizes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .readingChoices {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .readingPreview {
+    gap: 8px;
+    padding: 9px;
+  }
+  .answerSample {
+    padding-inline-start: 8px;
+  }
+  .readingContrast label {
+    gap: 5px;
+    flex-basis: auto;
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 360px) {
+  .readingChoices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .readingActions .primary {
+    padding-inline: 14px;
+  }
+}
+@media (max-height: 560px), (max-width: 340px) {
+  .dialogbody:has(.readingControls) {
+    max-height: none;
+    grid-template-rows: auto;
+  }
+  .readingControls {
+    overflow: visible;
+  }
+  .readingPreview {
+    height: auto;
+    max-height: 10rem;
+  }
+}
+
+/* The last line of the pair shares the paragraph baseline. Reserve space above
+   it for the English gloss, including in narrow bilingual columns. */
+.inlinePair {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+  text-align: center;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.inlineMeaning {
+  display: block;
+  width: fit-content;
+  max-width: min(100%, 18ch);
+  margin: 0 auto 0.32em;
+  border-radius: 0.45em;
+  padding: 0.1em 0.38em;
+  background: var(--reading-choice, var(--wash));
+  color: var(--reading-accent, var(--deep));
+  font-size: clamp(0.875rem, 0.78em, var(--answer-size));
+  font-weight: max(600, var(--reading-weight));
+  line-height: 1.3;
+}
+.inlinePair:focus-visible {
+  outline: 3px solid var(--reading-accent, var(--deep));
+  outline-offset: 3px;
+  border-radius: 5px;
+}
+.readingSample .inlinePair {
+  cursor: text;
+}

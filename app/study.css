@@ -7,13 +7,13 @@
   flex-wrap: wrap;
   margin: 0;
 }
-.bilingualSwitch {
+:is(.bilingualSwitch, .inlineSwitch) {
   font-size: 0.87rem;
   font-weight: 600;
   min-height: 36px;
   border-radius: 20px;
 }
-.bilingualSwitch[aria-pressed='true'] {
+:is(.bilingualSwitch, .inlineSwitch)[aria-pressed='true'] {
   color: var(--deep);
   background: var(--wash);
   border-color: var(--folder-line);
@@ -290,7 +290,7 @@
   .readerMeta {
     margin-top: 10px;
   }
-  .readerMeta .bilingualSwitch {
+  .readerMeta :is(.bilingualSwitch, .inlineSwitch) {
     min-height: 34px;
     font-size: 0.83rem;
   }

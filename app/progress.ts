@@ -17,9 +17,9 @@ export function levelProgress(total: number) {
   }
   return { level, goal, earned, remaining: goal - earned, total }
 }
-export function legacyCredit(v: Vocab): Ledger {
+export function legacyCredit(v: Vocab, date = day(new Date(v.created))): Ledger {
   // Old accounts have the first save date and current rating, but no rating history.
-  return { best: v.level, credits: { [day(new Date(v.created))]: points[v.level] } }
+  return { best: v.level, credits: { [date]: points[v.level] } }
 }
 export function award(
   previous: Ledger | undefined,
@@ -47,7 +47,7 @@ export function wordLevel(db: Store, normalized: string) {
   if (db[`ignored:${normalized}`]) return null
   return db[`word:${normalized}`]?.level ?? 0
 }
-export function statsFor(db: Store) {
+export function statsFor(db: Store, legacyDate?: (stamp: number) => string) {
   const days = new Map<string, DayStats>()
   function get(key: string) {
     if (!days.has(key)) days.set(key, { ...emptyDay })
@@ -86,7 +86,7 @@ export function statsFor(db: Store) {
     if (k.startsWith('word:') && db[`ignored:${k.slice(5)}`]) continue
     let ledger: Ledger
     if (k.startsWith('xp:')) ledger = v as Ledger
-    else if (k.startsWith('word:') && !db[`xp:${k.slice(5)}`]) ledger = legacyCredit(v as Vocab)
+    else if (k.startsWith('word:') && !db[`xp:${k.slice(5)}`]) ledger = legacyCredit(v as Vocab, legacyDate?.((v as Vocab).created))
     else continue
     for (const [date, value] of Object.entries(ledger.credits)) {
       get(date).xp += value

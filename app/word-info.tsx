@@ -1,25 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { normalize } from './story'
-import { conjugations, kinds, matches, persons, selectedTense, type Entry } from './grammar'
-
-const tables = new Map<number, Promise<Entry[]>>()
-function dictionary(code: number) {
-  if (!tables.has(code)) {
-    const table = fetch('/forms/' + code + '.json?v=2')
-      .then((r) => {
-        if (r.status === 404) return []
-        if (!r.ok) throw Error()
-        return r.json() as Promise<Entry[]>
-      })
-      .catch((error) => {
-        tables.delete(code)
-        throw error
-      })
-    tables.set(code, table)
-  }
-  return tables.get(code)!
-}
+import { dictionary, conjugations, kinds, matches, persons, selectedTense, type Entry } from './grammar'
 
 function Credits() {
   return (

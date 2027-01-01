@@ -1,0 +1,139 @@
+:root {
+  color-scheme: light;
+  --bg: #f8f7fb;
+  --surface: #fff;
+  --ink: #282438;
+  --muted: #625e73;
+  --accent: #5838aa;
+  --light: #f0ebfe;
+  --line: #e6e3ec;
+  --sans: 'DM Sans', system-ui, sans-serif;
+  --serif: 'Lora', Georgia, serif;
+  -webkit-text-size-adjust: 100%;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #16151f;
+  --surface: #22212e;
+  --ink: #f5f2fc;
+  --muted: #beb9d0;
+  --line: #3e3b51;
+  --accent: #ddcbff;
+  --light: #3c305c;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  font: 1rem/1.5 var(--sans);
+  color: var(--ink);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+header, footer {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding-top: max(6px, env(safe-area-inset-top));
+}
+header, footer, main {
+  padding-inline: max(4%, env(safe-area-inset-left)) max(4%, env(safe-area-inset-right));
+}
+.bar, main, footer { margin: auto; }
+.bar, footer, button, .markSwitch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bar {
+  max-width: 860px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+}
+button, .markSwitch {
+  background: var(--light);
+  color: var(--accent);
+  font: 650 .95rem/1.3 var(--sans);
+  border: none;
+  border-radius: 12px;
+  padding: 8px 13px;
+  min-height: 44px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:disabled { opacity: .46; cursor: default; }
+button:focus-visible, #prose span:focus-visible { outline: 3px solid var(--accent); }
+#shelf, #back { padding-inline: 0; background: transparent; margin-right: auto; }
+#shelf { font-size: 1.4rem; color: var(--ink); }
+.badge, p { color: var(--muted); }
+.badge, #page { font-size: .9rem; }
+#loading {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  margin-top: 20vh;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #loading img { animation: float 1.7s ease-in-out infinite alternate; }
+  @keyframes float { to { transform: translateY(-8px) rotate(4deg); } }
+  article, section { animation: enter .2s ease-out; }
+  @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
+}
+main { max-width: 860px; padding-block: 18px calc(120px + env(safe-area-inset-bottom)); }
+#status:empty { margin: 0; }
+h1 { margin: .4em 0; font-size: clamp(1.45rem, 5vw, 2rem); line-height: 1.25; }
+#list { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+#list div, #prose {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(16px, 4vw, 34px);
+}
+#list div { display: grid; justify-items: stretch; gap: 10px; align-content: start; }
+#list button { text-align: left; }
+#list strong { font-size: 1.17rem; }
+#prose {
+  margin-block: 12px 20px;
+  font: var(--reading-weight, 400) var(--reading-size, 1.31rem)/var(--reading-line, 2) var(--reading-font, var(--sans));
+  letter-spacing: var(--reading-letter);
+  word-spacing: var(--reading-word);
+}
+#prose p { margin: 0; white-space: pre-wrap; color: inherit; }
+#prose p + p { margin-top: var(--reading-paragraph, 1em); }
+#prose span { cursor: pointer; border-radius: 4px; }
+#prose .meaning { text-decoration: underline dotted var(--muted); text-underline-offset: .21em; }
+#prose .selected { color: var(--accent); background: var(--light); }
+:root[data-contrast="soft"] #prose { background: #f6f0e2; color: #54493a; }
+:root[data-theme="dark"][data-contrast="soft"] #prose { background: #2c2622; color: #eadcc5; }
+:root[data-contrast="high"] #prose { color: #000; background: #fff; }
+:root[data-theme="dark"][data-contrast="high"] #prose { color: #fff; background: #000; }
+footer {
+  position: fixed;
+  inset: auto 0 0;
+  border-top: 1px solid var(--line);
+  padding-block: 16px max(16px, env(safe-area-inset-bottom));
+  justify-content: space-between;
+  max-height: 40dvh;
+  overflow-y: auto;
+  font-size: var(--answer-size, 1.125rem);
+}
+#close { flex-shrink: 0; font-size: 1.3rem; }
+@media (max-width: 380px) {
+  button, .markSwitch { font-size: .875rem; padding-inline: 10px; }
+  .bar { gap: 5px; }
+}
+
+.markSwitch { position: relative; }
+.markSwitch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.markSwitch:focus-within { outline: 3px solid var(--accent); }

@@ -12,6 +12,7 @@ export async function lookup(
   owner: string,
   q: string,
   reverse: boolean,
+  request = requestTranslation,
 ) {
   const key = await digest(translationKey(q, reverse))
   if (db) {
@@ -27,7 +28,7 @@ export async function lookup(
       // A storage outage should not prevent a lookup.
     }
   }
-  const result = await requestTranslation(q, reverse)
+  const result = await request(q, reverse)
   if (db) {
     try {
       await db.batch([
