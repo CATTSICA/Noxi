@@ -35,7 +35,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               "if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.documentElement.dataset.installed='true';try{if(localStorage.getItem('lumi-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}",
           }}
         />
-        <script defer src="/reader-touch.js" />
+        <script defer src="/reader-touch.js?v=4" />
       </head>
       <body>{children}</body>
     </html>

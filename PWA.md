@@ -10,7 +10,7 @@ The Home Screen version uses the same server as Windows. You can install it with
 
 ## Touch reading
 
-Swipe left across a multi-page text to advance or right to go back, including in Focus mode. Start away from the screen edge. You can also use the page buttons. On a narrow screen, pull down the handle above a translation or tap it to dismiss the panel before swiping. The reading panel stays beside the book on a wider iPad. Page and panel animations follow Reduce Motion.
+Swipe left across a multi-page text to advance or right to go back, including in Focus mode. Start away from the screen edge. You can also use the page buttons. Tap a blank space between words or in the margin to close a translation popup. Tapping another word switches the translation. You can also pull down the handle or tap it. The reading panel stays beside the book on a wider iPad. Page and panel animations follow Reduce Motion.
 
 Tap **Save offline** in the reader to download the open book. **On device** opens your downloads. For earlier downloads, use the circular refresh button beside the title while online to add the latest chapter list. This replaces the local copy after the update succeeds. Offline, use the chapter menu when available or enter a page and tap **Go**.
 

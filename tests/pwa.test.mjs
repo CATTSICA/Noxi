@@ -23,7 +23,7 @@ function worker(badHTML = false) {
   const events = {}, cached = new Map(), removed = []
   const self = { location: { origin }, addEventListener: (key, fn) => { events[key] = fn }, clients: { claim() {} } }
   const caches = {
-    keys: async () => ['other', 'noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3'],
+    keys: async () => ['other', 'noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3', 'noxi-shell-v4'],
     delete: key => removed.push(key),
     open: async () => ({
       put: (url, res) => cached.set(url, res),
@@ -55,7 +55,7 @@ test('cache is limited to the five public resources and upgrades leave other cac
   const { run, cached, removed } = worker()
   await run('install')
   await run('activate')
-  assert.deepEqual(removed, ['noxi-shell-v0', 'noxi-shell-v2'])
+  assert.deepEqual(removed, ['noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3'])
   assert.deepEqual([...cached.keys()].map(k => new URL(k).pathname).sort(),
     ['/favicon.svg', '/offline-reader.js', '/offline.css', '/offline.html', '/reader-touch.js'])
   const html = await (await run('fetch')).text()
@@ -153,6 +153,9 @@ test('offline launch, pagination, word lookup, exact bookmark, resume and automa
   assert.deepEqual(words.map(w => w.dataset.at), ['0', '2', '10', '13'])
   words[1].onclick()
   assert.equal(fields['#answer'].textContent, 'cafea · coffee')
+  assert.equal(fields.footer.hidden, false)
+  events['noxi:blank-tap']()
+  assert.equal(fields.footer.hidden, true)
   fields['#more'].onclick()
   fields['#mark'].onclick()
   const saved = JSON.parse(local.get(travelKey('reader')))
@@ -259,4 +262,36 @@ test('taps, scrolls, selection, zoom, slow presses, browser edges and interrupti
   start(); area.dataset.pageSwipe='1'; end(35)
   start(); window.getSelection=()=>({isCollapsed:false}); end(60)
   assert.deepEqual(turns,[])
+})
+
+test('only completed blank taps dismiss a lookup, preserving controls, words, scrolling and selection', () => {
+  const events = {}, received = []
+  const document = {
+    addEventListener(name, fn) { events[name] = fn },
+    dispatchEvent(e) { received.push(e.type) },
+    querySelector() { return null },
+  }
+  const window = { scrollY: 0, getSelection: () => ({isCollapsed:true}) }
+  class CustomEvent { constructor(type) { this.type = type } }
+  runInNewContext(asset('reader-touch.js').toString(), { window, document, CustomEvent })
+  const event = (selector, extra) => ({
+    target: {closest: selectors => selectors.split(',').includes(selector)},
+    button: 0, isPrimary: true, pointerId: 1, clientX: 45, clientY: 65, timeStamp: 10, ...extra,
+  })
+  const down = (selector, extra) => events.pointerdown(event(selector, extra))
+  const up = (selector, extra) => events.pointerup(event(selector, extra))
+  down('p'); up('p', {clientY: 68})
+  down('main'); up('main')
+  for (const selector of ['.side','button','[role="button"]','[data-at]','footer','input','.toolbar']) {
+    down(selector); up(selector)
+    down(selector); up('p')
+    down('p'); up(selector)
+  }
+  down('p'); events.pointercancel(); up('p')
+  down('p'); up('p', {clientX: 120})
+  down('p'); up('p', {timeStamp: 900})
+  down('p'); down('p', {isPrimary:false}); up('p')
+  down('p'); window.scrollY = 30; up('p')
+  down('p'); window.getSelection = () => ({isCollapsed:false}); up('p')
+  assert.deepEqual(received,['noxi:blank-tap','noxi:blank-tap'])
 })

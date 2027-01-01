@@ -5,6 +5,27 @@
   let start
   const cancel = () => { start = null }
   const selecting = () => window.getSelection()?.isCollapsed === false
+  // Wait for a completed tap. Pointer down alone may begin a scroll, a
+  // selection or a pinch. iOS doesn't always send a click on plain text.
+  let tap
+  const blank = target => target.closest && !target.closest(
+    '.side,.lookupBar,.rangebar,header,footer,nav,dialog,.toolbar,.popover,' +
+    'button,a,label,input,textarea,select,summary,[role="button"],[data-at],[contenteditable=true]'
+  )
+  document.addEventListener('pointerdown', e => {
+    tap = null
+    if (!e.isPrimary || e.button !== 0 || !blank(e.target) || selecting()) return
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, scroll: window.scrollY, time: e.timeStamp }
+  }, { passive: true })
+  document.addEventListener('pointercancel', () => { tap = null })
+  document.addEventListener('pointerup', e => {
+    const down = tap
+    tap = null
+    if (!down || down.id !== e.pointerId || !blank(e.target) || e.timeStamp - down.time > 500 ||
+        Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10 || window.scrollY !== down.scroll ||
+        selecting() || document.querySelector('dialog[open]')) return
+    document.dispatchEvent(new CustomEvent('noxi:blank-tap'))
+  }, { passive: true })
   document.addEventListener('touchstart', event => {
     cancel()
     const area = event.target.closest?.('[data-page-swipe]')

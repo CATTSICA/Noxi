@@ -471,7 +471,7 @@ export default function Reader(p: Props) {
     pop(false)
     point(null)
   }
-  function dismissTranslation() {
+  const dismissTranslation = useCallback(() => {
     select(null)
     pop(false)
     edit(false)
@@ -479,7 +479,12 @@ export default function Reader(p: Props) {
       note(false)
       hide(false)
     }
-  }
+  }, [small])
+  useEffect(() => {
+    if (!small || !panel || !sel || focus || notes || mode || range !== null) return
+    document.addEventListener('noxi:blank-tap', dismissTranslation)
+    return () => document.removeEventListener('noxi:blank-tap', dismissTranslation)
+  }, [small, panel, sel, focus, notes, mode, range, dismissTranslation])
   function saveLevel(n: number, edited?: string) {
     if (!sel || !key || cache.current[`ignored:${key}`]) return
     const k = `word:${key}` as const

@@ -317,6 +317,9 @@
   find('#retry').onclick = () => reconnect(true)
   find('#back').onclick = find('#shelf').onclick = showShelf
   find('#close').onclick = clearSelection
+  document.addEventListener('noxi:blank-tap', () => {
+    if (selected) clearSelection()
+  })
   function go(target) {
     if (!book || !Number.isInteger(target) || target < 0 || target >= pages.length || target === page) return
     draw(target, 0, Math.sign(target - page))
