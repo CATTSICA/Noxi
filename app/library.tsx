@@ -1,9 +1,12 @@
 'use client'
+import type { PWA } from './pwa'
+import { bookPress } from './touch-actions'
 import { ReadingCompletion } from './reading-completion'
 import { Count, Placeholder } from './motion'
 import { useMemo, useState } from 'react'
 import {
   Bookmark,
+  MoreHorizontal, ArrowDownToLine,
   FileText,
   Globe2,
   Trash2,
@@ -126,7 +129,7 @@ function FolderDialog({
     </Dialog>
   )
 }
-function OrganiseDialog({ book, p, close }: { book: Doc; p: LibraryProps; close: () => void }) {
+function OrganiseDialog({ book, p, close }: { book: Doc; p: Shared; close: () => void }) {
   const edit = useOrganisation(p.cloud, p.books, shelfFor(p.cloud.db, book.id))
   const details = useBookDetails(book)
   const [saving, wait] = useState(false),
@@ -478,7 +481,7 @@ function BookCard({
   const Icon = b.kind === 'Website' ? Globe2 : b.kind === 'PDF' ? FileText : Book
   return (
     <article className="bookpanel panel">
-      <button className="bookmain" onClick={() => p.open(b)}>
+      <button {...bookPress(b,p.quickBook)} className="bookmain" onClick={() => p.open(b)}>
         {b.cover ? (
           <span className="photoCover">
             <img loading="lazy" src={coverSrc(b)} alt="" />
@@ -552,6 +555,7 @@ function BookCard({
           <Tags />
           Organise
         </button>
+        <button className="icon quickTrigger" aria-label={'Quick actions for ' + b.title} onClick={()=>p.quickBook(b)}><MoreHorizontal/></button>
         {b.id !== 'cluj' && (
           <button className="icon" onClick={del} title="Remove text" aria-label="Remove text">
             <Trash2 />
@@ -560,4 +564,29 @@ function BookCard({
       </div>
     </article>
   )
+}
+
+export function QuickBook({p,book,app,close}:{p:Shared;book:Doc;app:PWA;close():void}){
+  const [editing,edit]=useState(false)
+  const [busy,wait]=useState(false)
+  const [failure,fail]=useState(false)
+  const mark=p.cloud.db[`mark:${book.id}`]
+  const pos=p.cloud.db[`pos:${book.id}`]
+  const saved=app.saved.includes(book.id)
+  if(editing)return <OrganiseDialog p={p} book={book} close={close}/>
+  return <Dialog title="Quick actions" close={close}>
+    <div className="quickTitle"><BookOpen/><strong lang="ro">{book.title}</strong></div>
+    <div className="quickMenu">
+      <button onClick={()=>{close();p.open(book)}}><BookOpen/>{pos?'Continue reading':'Start reading'}</button>
+      {mark && <button onClick={()=>{close();p.open(book,mark)}}><Bookmark/>Open bookmark · Page {mark.page+1}</button>}
+      <button onClick={()=>edit(true)}><Pencil/>{book.id==='cluj'?'Organise in library':'Edit title, cover & details'}</button>
+      <ReadingCompletion book={book} cloud={p.cloud} toast={p.toast}/>
+      {app.available && !app.native && <button disabled={busy} onClick={async()=>{
+        wait(true);fail(false)
+        try{await app.change(book,{});p.toast('Saved on this device',true);close()}
+        catch{fail(true)}finally{wait(false)}
+      }}><ArrowDownToLine/>{busy?'Saving…':saved?'Update offline copy':'Save offline'}</button>}
+    </div>
+    {failure && <p role="alert">Couldn’t save this book. Check your connection and free space.</p>}
+  </Dialog>
 }

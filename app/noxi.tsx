@@ -54,6 +54,10 @@ import {
   type Position,
 } from './model'
 import Reader from './reader'
+import { Personalise } from './personalise'
+import { tabOrder } from './customise'
+import { PullSync, SwipeWord } from './touch-actions'
+import { QuickBook } from './library'
 import { PersonalDictionary } from './personal-dictionary'
 import { keepSense } from './lexicon'
 import { WordInfo } from './word-info'
@@ -76,6 +80,7 @@ import {
   levelProgress,
 } from './progress'
 
+import { incomingArticle } from './shortcut'
 import Importer from './importer'
 import LibraryPage from './library'
 import Home from './home'
@@ -299,6 +304,7 @@ export type Shared = {
   books: Doc[]
   words: Vocab[]
   toast: (s: string, success?: boolean) => void
+  quickBook: (book: Doc) => void
   add: () => void
   go: (x: Screen) => void
   open: (book: Doc, pos?: Position) => void
@@ -315,10 +321,14 @@ export default function ReaderApp({ owner }: { owner: string }) {
     { ready, db, status, write } = cloud
   const app = usePWA(owner, cloud)
   const phone = usePhone()
+  const [customising, customise] = useState(false)
+  const [quickId, quick] = useState('')
+  const order = tabOrder(db['prefs:tabs']).map(k => nav.find(tab => tab[0] === k)!)
   const [preferences, showPreferences] = useState(false)
   const [appPanel, showAppPanel] = useState(false)
   const [screen, setScreen] = useState<Screen>('Home')
   const [doc, choose] = useState<{ id: string; pos?: Position; launch: number } | null>(null)
+  const [article, setArticle] = useState<string>()
   const [importing, showImport] = useState(false),
     [info, showInfo] = useState(false)
   const [folder, setFolder] = useState('*')
@@ -377,6 +387,14 @@ export default function ReaderApp({ owner }: { owner: string }) {
   }, [])
   useEffect(() => {
     const hash = () => {
+      const url = incomingArticle()
+      if (url !== undefined) {
+        history.replaceState(null, '', '#library')
+        navigate('Library')
+        setArticle(url)
+        showImport(true)
+        return
+      }
       const hit = pages.find((p) => p.toLowerCase() === location.hash.slice(1).toLowerCase())
       navigate(hit || 'Home')
     }
@@ -445,6 +463,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
     words,
     toast,
     go,
+    quickBook: (b: Doc) => quick(b.id),
     add: () => showImport(true),
     open,
     track,
@@ -467,6 +486,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
   useEffect(() => {
     if (screen === 'Health' || screen === 'Usage') cloud.refresh()
   }, [screen, cloud.refresh])
+  const quickDoc = books.find(b => b.id === quickId)
   const latest = books.find((b) => b.id === db['current:id'])
   const syncing = status === 'Syncing' || status === 'Saving'
   return (
@@ -482,10 +502,10 @@ export default function ReaderApp({ owner }: { owner: string }) {
             className={phone.iphone && !app.native ? 'glassTabs' : undefined}
             style={{
               '--tab-count': nav.length,
-              '--active-tab': nav.findIndex(([name]) => name === activeSection),
+              '--active-tab': order.findIndex(([name]) => name === activeSection),
             } as CSSProperties}
           >
-            {nav.map(([name, Icon]) => (
+            {order.map(([name, Icon]) => (
               <button
                 className={activeSection === name ? 'active' : ''}
                 aria-label={name}
@@ -582,7 +602,7 @@ export default function ReaderApp({ owner }: { owner: string }) {
             {screen === 'Reader' ? 'Opening text…' : 'Opening your library…'}
           </LoadingPage>
         ) : screen === 'Home' ? (
-          <Home {...shared} body={body} error={error} retry={retry} recent={recent}
+          <Home {...shared} customise={() => customise(true)} body={body} error={error} retry={retry} recent={recent}
             reminderLink={<ReminderLink open={() => showPreferences(true)} studied={progress.days.has(day())} />}
             appLink={<AppLink app={app} open={() => showAppPanel(true)} />} />
         ) : screen === 'Reader' && doc ? (
@@ -617,16 +637,22 @@ export default function ReaderApp({ owner }: { owner: string }) {
           <Statistics {...shared} />
         )}
       </main>
-      {importing && (
+      {ready && <PullSync cloud={cloud} />}
+      {quickDoc && <QuickBook p={shared} book={quickDoc} app={app} close={() => quick('')} />}
+      {customising && <Personalise cloud={cloud} close={() => customise(false)} />}
+      {ready && importing && (
         <Importer
+          key={article ?? 'manual'}
+          article={article}
           cloud={cloud}
           books={books}
           folder={screen === 'Library' ? folder : ''}
-          close={() => showImport(false)}
+          close={() => { showImport(false); setArticle(undefined) }}
           done={(b, body) => {
             texts[b.id] = body
             write(`book:${b.id}`, b)
             showImport(false)
+            setArticle(undefined)
             open(b)
             toast('Added to your library', true)
           }}
@@ -654,6 +680,9 @@ export default function ReaderApp({ owner }: { owner: string }) {
               </p>
             </div>
           </div>
+          {ready && <button className="outline" onClick={() => { showInfo(false); customise(true) }}>
+            <Settings2 /> Customise Home &amp; tabs
+          </button>}
           {ready && <button className="outline" onClick={() => { showInfo(false); showPreferences(true) }}>
             Reminders & feedback
           </button>}
@@ -687,6 +716,9 @@ export default function ReaderApp({ owner }: { owner: string }) {
           >
             Copy private link
           </button>
+          <h3>Touch controls</h3>
+          <p>Hold a book for quick actions. Swipe left on a saved word for Edit and Ignore.
+            Pull down at the top to sync. Tap the expand icon in Reader for full-screen reading, then tap the page to show the controls again.</p>
           <h3>Reading accessibility</h3>
           <p>
             Open <strong>Aa</strong> in the reader or in focus mode to adjust fonts, text sizes,
@@ -939,7 +971,8 @@ function Vocabulary(p: Shared) {
             <span />
           </div>
           {rows.map((w) => (
-            <div className="vrow" key={normalize(w.text)}>
+            <SwipeWord key={normalize(w.text)} term={w.text} edit={() => select(w)} ignore={() => p.setIgnored(w.text,true)}>
+            <div className="vrow">
               <div>
                 <button className="term" onClick={() => select(w)}>
                   {w.text}
@@ -966,6 +999,7 @@ function Vocabulary(p: Shared) {
                 <Pencil />
               </button>
             </div>
+            </SwipeWord>
           ))}
         </div>
       ) : (

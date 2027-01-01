@@ -1,8 +1,9 @@
 'use client'
-import { useMemo, useState } from 'react'
-import { BookOpen, ChevronRight, NotebookPen, Plus, Trash2 } from 'lucide-react'
+import { useMemo, useState, useLayoutEffect, useRef } from 'react'
+import { BookOpen, ChevronLeft, ChevronRight, NotebookPen, Plus, Trash2 } from 'lucide-react'
 import { Dialog, SearchBox, useText, type Shared } from './noxi'
 import { Why, WordInfo } from './word-info'
+import { SwipeWord } from './touch-actions'
 import { AudioPrompt } from './audio-prompt'
 import { browse, dictionaryIndex, keepSense, meanings, type Entry } from './lexicon'
 import { levels, parsePage, splitPages, translate, type Book } from './model'
@@ -113,16 +114,30 @@ function Source({ book, hits, entry, p }: { book: Book; hits: Set<number>; entry
   )
 }
 
-function Definition({ entry, p, close }: { entry: Entry; p: Shared; close(): void }) {
+type Lookup = { text: string; context: string; contextAt?: number; english: string; start: number }
+function Definition({
+  entry,
+  p,
+  close,
+  inline,
+  lookup,
+}: {
+  entry: Entry
+  p: Shared
+  close(): void
+  inline?: boolean
+  lookup?: Lookup
+}) {
   const [meaning, setMeaning] = useState('')
   const [adding, add] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
-  const [example, choose] = useState(0)
-  const selected = entry.senses[example] || entry.senses[0]
+  const [example, choose] = useState(lookup ? -1 : 0)
+  const selected =
+    example < 0 && lookup ? { ...lookup, en: lookup.english } : entry.senses[example] || entry.senses[0]
   const suggestion = gloss(entry.key)
-  return (
-    <Dialog title="Dictionary" close={close}>
+  const content = (
+    <>
       <div className="lexHead">
         <div className="voiceTitle">
           <h3 lang="ro">{entry.text}</h3>
@@ -138,6 +153,18 @@ function Definition({ entry, p, close }: { entry: Entry; p: Shared; close(): voi
         />
       </div>
       <section className="lexSection">
+        {lookup && (
+          <div className="lexQuote">
+            <small>In the reader</small>
+            {lookup.english && <strong>{lookup.english}</strong>}
+            <Sentence text={lookup.context} term={lookup.text} at={lookup.contextAt} />
+            {example >= 0 && (
+              <button className="link" onClick={() => choose(-1)}>
+                Use for grammar
+              </button>
+            )}
+          </div>
+        )}
         <h3>Meanings &amp; examples</h3>
         {entry.senses.map((s, i) => (
           <div className="lexQuote" key={s.id || 'card'}>
@@ -160,7 +187,7 @@ function Definition({ entry, p, close }: { entry: Entry; p: Shared; close(): voi
             </div>
             {s.context && <Sentence term={s.text} text={s.context} at={s.contextAt} />}
             {s.book && <small>{p.books.find((b) => b.id === s.book)?.title || 'Previous book'}</small>}
-            {s.context && entry.senses.length > 1 && (
+            {s.context && (lookup || entry.senses.length > 1) && (
               <button className="link" aria-pressed={selected === s} onClick={() => choose(i)}>
                 {selected === s ? 'Selected for grammar' : 'Use this example for grammar'}
               </button>
@@ -174,7 +201,7 @@ function Definition({ entry, p, close }: { entry: Entry; p: Shared; close(): voi
             onClick={() => {
               add(true)
               fail('')
-              setMeaning(meanings(entry).length ? '' : suggestion)
+              setMeaning(lookup?.english || (meanings(entry).length ? '' : suggestion))
             }}
           >
             <Plus size={17} /> Add meaning
@@ -184,8 +211,14 @@ function Definition({ entry, p, close }: { entry: Entry; p: Shared; close(): voi
             onSubmit={(e) => {
               e.preventDefault()
               if (!meaning.trim()) return
-              if (!meanings(entry).includes(meaning.trim()))
-                keepSense(p.cloud, { text: entry.text, book: '', context: '', en: meaning.trim() })
+              if (lookup || !meanings(entry).includes(meaning.trim()))
+                keepSense(p.cloud, {
+                  text: entry.text,
+                  book: lookup ? p.book.id : '',
+                  context: lookup?.context || '',
+                  contextAt: lookup?.contextAt,
+                  en: meaning.trim(),
+                })
               add(false)
               setMeaning('')
             }}
@@ -246,6 +279,21 @@ function Definition({ entry, p, close }: { entry: Entry; p: Shared; close(): voi
         />
         <small>Changes save automatically.</small>
       </label>
+    </>
+  )
+  if (inline)
+    return (
+      <div className="lexInline">
+        <button className="link" onClick={close}>
+          <ChevronLeft size={17} />
+          All words
+        </button>
+        {content}
+      </div>
+    )
+  return (
+    <Dialog title="Dictionary" close={close}>
+      {content}
       <button className="primary" onClick={close}>
         Done
       </button>
@@ -253,7 +301,8 @@ function Definition({ entry, p, close }: { entry: Entry; p: Shared; close(): voi
   )
 }
 
-export function PersonalDictionary(p: Shared) {
+export function PersonalDictionary(p: Shared & { beside?: boolean; lookup?: Lookup }) {
+  const ref = useRef<HTMLElement>(null)
   const [query, search] = useState('')
   const [letter, jump] = useState('')
   const [filter, change] = useState('All')
@@ -268,78 +317,120 @@ export function PersonalDictionary(p: Shared) {
     () => [...new Set([...entries.keys()].map((k) => k[0]))].sort((a, b) => a.localeCompare(b, 'ro')),
     [entries],
   )
-  const current = entries.get(selected)
+  const lookup = p.lookup
+  const term = normalize(lookup?.text || '')
+  useLayoutEffect(() => {
+    if (p.beside) select(term)
+  }, [p.beside, term, lookup?.start])
+  useLayoutEffect(() => {
+    const pane = ref.current?.closest('.side')
+    if (pane) pane.scrollTop = 0
+  }, [selected, lookup?.start])
+  const active = term && term === selected ? lookup : undefined
+  const current =
+    entries.get(selected) ||
+    (active
+      ? {
+          key: term,
+          text: active.text,
+          count: p.encounters.get(term) || 0,
+          sources: new Map<string, Set<number>>(),
+          note: p.cloud.db[`memo:${term}`] || '',
+          senses: [],
+        }
+      : undefined)
   return (
-    <section className="lexicon" aria-label="Personal Romanian dictionary">
-      <div className="lexTools">
-        <SearchBox
-          value={query}
-          set={(q) => {
-            search(q)
-            jump('')
-            show(60)
-          }}
-          placeholder="Search words, meanings or notes"
-        />
-        <select
-          aria-label="Dictionary filter"
-          value={filter}
-          onChange={(e) => {
-            change(e.target.value)
-            show(60)
-          }}
-        >
-          {['All', 'Saved', 'With notes', 'Phrases'].map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-      </div>
-      <div className="lexLetters" role="group" aria-label="Initial letter">
-        {['', ...letters].map((l) => (
-          <button
-            key={l}
-            aria-pressed={l === letter}
-            onClick={() => {
-              jump(l)
-              show(60)
-            }}
-          >
-            {l.toLocaleUpperCase('ro') || 'All'}
-          </button>
-        ))}
-      </div>
-      <div className="lexCount" role="status">
-        <BookOpen size={17} /> {matches.length.toLocaleString('en-GB')}{' '}
-        {matches.length === 1 ? 'entry' : 'entries'}
-      </div>
-      {!matches.length ? (
-        <p>{entries.size ? 'Try another letter or search.' : 'Words appear here as you read.'}</p>
-      ) : (
-        <div className="panel lexList">
-          {matches.slice(0, limit).map((e, i) => (
-            <div key={e.key}>
-              {e.key[0] !== matches[i - 1]?.key[0] && (
-                <h3 lang="ro">{e.key[0].toLocaleUpperCase('ro')}</h3>
-              )}
-              <button className="lexRow" onClick={() => select(e.key)}>
-                <span>
-                  <strong lang="ro">{e.text}</strong>
-                  <span>{meanings(e).join(' · ') || gloss(e.key) || 'Add a meaning'}</span>
-                </span>
-                {e.note && <NotebookPen size={17} aria-label="Has note" />}
-                <small>{e.count ? 'Seen ' + e.count.toLocaleString('en-GB') + '×' : 'Saved'}</small>
-                <ChevronRight size={18} />
+    <section ref={ref} className="lexicon" aria-label="Personal Romanian dictionary">
+      {(!current || !p.beside) && (
+        <>
+          <div className="lexTools">
+            <SearchBox
+              value={query}
+              set={(q) => {
+                search(q)
+                jump('')
+                show(60)
+              }}
+              placeholder="Search words, meanings or notes"
+            />
+            <select
+              aria-label="Dictionary filter"
+              value={filter}
+              onChange={(e) => {
+                change(e.target.value)
+                show(60)
+              }}
+            >
+              {['All', 'Saved', 'With notes', 'Phrases'].map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="lexLetters" role="group" aria-label="Initial letter">
+            {['', ...letters].map((l) => (
+              <button
+                key={l}
+                aria-pressed={l === letter}
+                onClick={() => {
+                  jump(l)
+                  show(60)
+                }}
+              >
+                {l.toLocaleUpperCase('ro') || 'All'}
               </button>
+            ))}
+          </div>
+          <div className="lexCount" role="status">
+            <BookOpen size={17} /> {matches.length.toLocaleString('en-GB')}{' '}
+            {matches.length === 1 ? 'entry' : 'entries'}
+          </div>
+          {!matches.length ? (
+            <p>{entries.size ? 'Try another letter or search.' : 'Words appear here as you read.'}</p>
+          ) : (
+            <div className="panel lexList">
+              {matches.slice(0, limit).map((e, i) => (
+                <div key={e.key}>
+                  {e.key[0] !== matches[i - 1]?.key[0] && (
+                    <h3 lang="ro">{e.key[0].toLocaleUpperCase('ro')}</h3>
+                  )}
+                  <SwipeWord
+                    term={e.text}
+                    edit={() => select(e.key)}
+                    ignore={() => p.setIgnored(e.text, true)}
+                  >
+                    <button className="lexRow" onClick={() => select(e.key)}>
+                      <span>
+                        <strong lang="ro">{e.text}</strong>
+                        <span>{meanings(e).join(' · ') || gloss(e.key) || 'Add a meaning'}</span>
+                      </span>
+                      {e.note && <NotebookPen size={17} aria-label="Has note" />}
+                      <small>
+                        {e.count ? 'Seen ' + e.count.toLocaleString('en-GB') + '×' : 'Saved'}
+                      </small>
+                      <ChevronRight size={18} />
+                    </button>
+                  </SwipeWord>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+          {limit < matches.length && (
+            <button className="outline" onClick={() => show(limit + 60)}>
+              Show more
+            </button>
+          )}
+        </>
       )}
-      {limit < matches.length && (
-        <button className="outline" onClick={() => show(limit + 60)}>
-          Show more
-        </button>
+      {current && (
+        <Definition
+          key={selected + ':' + active?.start}
+          entry={current}
+          inline={p.beside}
+          lookup={active}
+          p={p}
+          close={() => select('')}
+        />
       )}
-      {current && <Definition key={selected} entry={current} p={p} close={() => select('')} />}
     </section>
   )
 }

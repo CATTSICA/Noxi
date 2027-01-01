@@ -33,6 +33,8 @@ export type Position = { page: number; at: number; label: string; when: number }
 export type Activity = { seconds: number; reviews: number; reviewTime?: number; word?: string }
 export type Shelf = { folder: string; tags: string[] }
 export type Store = import('./usage').UsageStore & import('./account-display').DisplayStore & {
+  'prefs:tabs'?: import('./customise').Tab[]
+  'prefs:home'?: import('./customise').Widget[]
   'prefs:haptics'?: boolean
   'prefs:parallelLayout'?: 'stacked' | 'columns'
   [x: `ignored:${string}`]: string | undefined

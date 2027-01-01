@@ -1,3 +1,4 @@
+import { validOrder, tabs, defaultWidgets } from '../../customise'
 import { validDisplayChange } from '../../account-display'
 import { env } from 'cloudflare:workers'
 import { identity, fail, json, upsert } from '../common'
@@ -41,6 +42,8 @@ export async function POST(req: Request) {
           r.data !== null &&
           (typeof r.data !== 'string' || !r.data.trim())) ||
         !validDisplayChange(r.k, r.data) ||
+        (r.k === 'prefs:tabs' && r.data !== null && !validOrder(r.data, tabs)) ||
+        (r.k === 'prefs:home' && r.data !== null && !validOrder(r.data, defaultWidgets, true)) ||
         (r.k === 'prefs:haptics' && r.data !== null && typeof r.data !== 'boolean') ||
         (r.k === 'prefs:parallelLayout' && r.data !== null && r.data !== 'stacked' && r.data !== 'columns') ||
         r.k.length > 5000 ||

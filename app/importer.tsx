@@ -1,4 +1,5 @@
 'use client'
+import { ShortcutHelp } from './shortcut-help'
 import { LoadingCat } from './motion'
 import { fromBrowser, isPublic } from './article'
 import { useState, useRef } from 'react'
@@ -59,23 +60,25 @@ async function pdf(file: File, tick: (s: string) => void) {
   return pages.join('\n\n')
 }
 export default function Importer({
+  article,
   cloud,
   books,
   folder,
   close,
   done,
 }: {
+  article?: string
   close: () => void
   cloud: Cloud
   books: Book[]
   folder: string
   done: (b: Book, s: string) => void
 }) {
-  const [tab, set] = useState('File'),
+  const [tab, set] = useState(article !== undefined ? 'Website' : 'File'),
     [kind, type] = useState('Text'),
-    [url, link] = useState(''),
+    [url, link] = useState(article || ''),
     [body, text] = useState(''),
-    [err, error] = useState(''),
+    [err, error] = useState(article === '' ? 'This shared link is invalid. Enter a public article URL.' : ''),
     [busy, wait] = useState('')
   const [sections, setSections] = useState<Section[]>([])
   const [chapter, chooseChapter] = useState(0)
@@ -243,6 +246,7 @@ export default function Importer({
             Article link
             <input
               type="url"
+              disabled={!!busy}
               placeholder="https://…"
               value={url}
               onChange={(e) => link(e.target.value)}
@@ -257,6 +261,7 @@ export default function Importer({
           <small>
             Use a public page. For sites that block imports, paste the article in the Text tab.
           </small>
+          <ShortcutHelp />
         </>
       )}
       {(tab === 'Text' || hasContent) && (

@@ -1,4 +1,6 @@
 'use client'
+import { PersonalDictionary } from './personal-dictionary'
+import { useImmersion } from './immersion'
 import { keepSense } from './lexicon'
 import { impact } from './haptics'
 import type { PWA } from './pwa'
@@ -198,6 +200,9 @@ export default function Reader(p: Props) {
   const failed = !!lookup && answer?.lookup === lookup && !result
   const [position, setPosition] = useState(page + 1)
   const [small, mobile] = useState(false)
+  const [dictionary, showDictionary] = useState(false)
+  const beside = dictionary && !small && !focus && !notes && !mode && range===null
+  const immersive = useImmersion(focus, settingsOpen, switchFocus)
   const inline =
     display.inlineTranslations && canSee && !ignored && !mode && range === null && (!small || panel)
       ? inlineMeaning(sel, result)
@@ -227,11 +232,8 @@ export default function Reader(p: Props) {
   )
   useEffect(() => {
     const media = window.matchMedia('(max-width: 860px)')
-    // In either installed app a full-width iPad can keep translations beside
-    // the book in portrait. Split View switches back to the phone sheet.
     const tablet = window.matchMedia('(min-width: 744px)')
-    const change = () => mobile(media.matches &&
-      !((document.documentElement.dataset.noxiApp === 'ios' || document.documentElement.dataset.installed) && tablet.matches))
+    const change = () => mobile(media.matches && !tablet.matches)
     change()
     window.addEventListener('noxi:attached', change)
     media.addEventListener('change', change)
@@ -312,6 +314,7 @@ export default function Reader(p: Props) {
     if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before.top)
   }, [settingsOpen, display])
   function switchFocus() {
+    if (!focus) immersive.enter()
     focusAnchor.current = readingAnchor()
     stopAudio()
     marks(false)
@@ -573,7 +576,7 @@ export default function Reader(p: Props) {
   }
   useHotkeys(
     (n) => {
-      if (sel && canSee && !mode && range === null && (!small || panel)) saveLevel(n)
+      if (!beside && sel && canSee && !mode && range === null && (!small || panel)) saveLevel(n)
     },
     focus ? switchFocus : clear,
   )
@@ -812,11 +815,11 @@ export default function Reader(p: Props) {
             ref={enterButton}
             className="tool focusTool"
             onClick={switchFocus}
-            aria-label="Focus mode"
-            title="Focus mode"
+            aria-label="Full-screen reading · Focus mode"
+            title="Full-screen reading"
           >
             <Maximize2 />
-            <span>Focus</span>
+            <span>Full screen</span>
           </button>
           {!focus && settingsTrigger}
           <div className="relative">
@@ -889,7 +892,7 @@ export default function Reader(p: Props) {
         style={readingStyle(display)}
       >
         {focus && (
-          <div className="exitStrip">
+          <div className="exitStrip" data-quiet={immersive.quiet || undefined}>
             {settingsTrigger}
             <button
               ref={exitButton}
@@ -901,6 +904,7 @@ export default function Reader(p: Props) {
               <Minimize2 />
               Exit focus
             </button>
+            <small>Tap the page to show controls</small>
           </div>
         )}
         <article className="paper panel">
@@ -1123,6 +1127,17 @@ export default function Reader(p: Props) {
               </label>
             </section>
           )}
+          {!small && !notes && !mode && !focus && range===null && (
+            <div className="tabs sideTabs" role="group" aria-label="Reader side panel">
+              <button aria-pressed={!beside} className={!beside?'active':''} onClick={()=>{showDictionary(false);if(side.current)side.current.scrollTop=0}}>Translation</button>
+              <button aria-pressed={beside} className={beside?'active':''} onClick={()=>showDictionary(true)}>Dictionary</button>
+            </div>
+          )}
+          {beside ? <section className="panel sideDictionary">
+            <PersonalDictionary {...p} beside lookup={sel && !ignored && canSee ? {
+              text:sel.q, context:sel.context, contextAt:sel.contextAt, english:label, start:sel.start
+            } : undefined} />
+          </section> : <>
           <section className="panel translation">
             <div className="row spread transheader">
               <h2>
@@ -1380,6 +1395,7 @@ export default function Reader(p: Props) {
               <img src="/nox-reading.svg" alt="" />
             </section>
           )}
+          </>}
         </aside>
       </div>
     </>

@@ -201,10 +201,9 @@ export function useCloud(owner: string) {
     }
   }, [owner, storeKey, put, keep])
   const refresh = useCallback(() => {
-    if (!working.current) {
-      show('Syncing')
-      push.current()
-    }
+    // A pull during an automatic background check queues one more pass.
+    show('Syncing')
+    push.current()
   }, [])
   return {
     db, cache, write, ready, status, refresh, lastSync, lastFailure, queueSaved,

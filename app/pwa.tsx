@@ -7,6 +7,7 @@ import { releaseDevice } from './reminder-client'
 import { checkSyncAccount } from './offline-queue'
 import { story } from './story'
 import { activateShelf, offlineOwner, updateShelf } from './offline'
+import { rememberArticle } from './shortcut'
 import { BusyMark } from './motion'
 
 type InstallPrompt = Event & {
@@ -16,6 +17,7 @@ type InstallPrompt = Event & {
 
 export function SignedOut() {
   useEffect(() => {
+    rememberArticle()
     void releaseDevice('').catch(() => {})
     void activateShelf('').catch(() => {})
   }, [])
