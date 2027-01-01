@@ -25,6 +25,12 @@ export async function releaseDevice(currentOwner: string) {
   if (subscription && !await subscription.unsubscribe()) throw Error('Could not reset notifications')
   if (previous()?.id === prior.id) localStorage.removeItem(deviceKey)
 }
+export class ReminderUnavailable extends Error {
+  constructor() {
+    super('The server can’t provide streak alerts right now. You can still add a daily calendar reminder below.')
+  }
+}
+
 export async function prepareReminders(owner: string): Promise<Setup> {
   await releaseDevice(owner)
   let device = previous()?.id
@@ -37,6 +43,7 @@ export async function prepareReminders(owner: string): Promise<Setup> {
   const res = await fetch('/api/reminders?device=' + device, {
     headers: { 'x-noxi-account': encodeURIComponent(owner) }, cache: 'no-store', signal: AbortSignal.timeout(12000),
   })
+  if (res.status === 503) throw new ReminderUnavailable()
   if (!res.ok) throw Error()
   const { config, publicKey, active } = await res.json() as { config: Reminder | null; publicKey: string; active: boolean }
   const chars = publicKey.replaceAll('-', '+').replaceAll('_', '/')

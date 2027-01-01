@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { Bell, ChevronRight } from 'lucide-react'
-import { enable, disable, prepareReminders, type Setup } from './reminder-client'
+import { enable, disable, prepareReminders, ReminderUnavailable, type Setup } from './reminder-client'
 import { isTime, usualTime } from './reminder-time'
 import { saveCalendar } from './reading-calendar'
 import { impact, usePhone } from './haptics'
@@ -47,7 +47,9 @@ export function ReminderSettings({ owner, cloud, available, installed, native, s
       if (!active) return
       setSetup(result)
       if (result.config) setTime(result.config.time)
-    }).catch(() => { if (active) say('Couldn’t load reminder settings. Check your connection and try again.') })
+    }).catch(error => {
+      if (active) say(error instanceof ReminderUnavailable ? error.message : 'Couldn’t load reminder settings. Check your connection and try again.')
+    })
     return () => { active = false }
   }, [owner, available, installed, native, attempt])
   async function check() {
@@ -57,7 +59,10 @@ export function ReminderSettings({ owner, cloud, available, installed, native, s
       const current = await prepareReminders(owner)
       setSetup(current)
       if (setup?.config && !current.config) say('This subscription is no longer active. Enable reminders to reconnect.')
-    } catch { say('Couldn’t check the server. Try again online.') }
+    } catch (error) {
+      setSetup(previous => previous && { ...previous, active: false })
+      say(error instanceof ReminderUnavailable ? error.message : 'Couldn’t check the server. Try again online.')
+    }
     finally { setChecking(false) }
   }
   const config = setup?.config
@@ -80,7 +85,7 @@ export function ReminderSettings({ owner, cloud, available, installed, native, s
     <section className="reminderSettings">
       <div className="dailySummary"><Bell /><div>
         <strong>{studied ? 'Today’s study is complete' : 'Keep your streak going'}</strong>
-        <p>Get one reminder on this device only if Noxi hasn’t recorded study that day. Reading, reviewing cards or earning XP counts.</p>
+        <p>Streak alerts depend on the server checking your progress. Reading, reviewing cards or earning XP counts as study.</p>
       </div></div>
       {!native && <>
         <label className="dailyTime">
@@ -89,14 +94,14 @@ export function ReminderSettings({ owner, cloud, available, installed, native, s
         </label>
       </>}
       {native && <p>For a daily notification on this device, choose More → Daily reminder in the app.</p>}
-      {!native && support === 'install' && <p>Open Noxi in Safari, tap Share and add it to your Home Screen. Open that icon and enable reminders there. Requires iOS or iPadOS 16.4 or later.</p>}
+      {!native && support === 'install' && <p>Open Noxi in Safari, tap Share and add it to your Home Screen. Open that icon to check whether streak alerts are available. Requires iOS or iPadOS 16.4 or later.</p>}
       {support === 'unsupported' && <p>This browser doesn’t support web notifications. Try the installed Home Screen app or a supported desktop browser.</p>}
       {support === 'waiting' && <p>Waiting for Noxi’s background service. Check the installation and reopen online if this continues.</p>}
       {support === 'supported' && !setup && !message && <p role="status"><BusyMark /> Checking this device…</p>}
       {support === 'supported' && setup && <>
         {!setup.active && <p className="dailyStatus">Noxi hasn’t seen a recent server check. Streak alerts are unavailable. You can still add a daily calendar reminder below.</p>}
         {blocked && <p>Allow notifications for Noxi in your device settings, then reopen this panel.</p>}
-        {config && !setup.subscription && !blocked && <p>The subscription expired. Enable reminders again to reconnect.</p>}
+        {setup.active && config && !setup.subscription && !blocked && <p>The subscription expired. Enable reminders again to reconnect.</p>}
         {setup.active && on && config && <p className="dailyStatus">
           {config.failed ? 'Delivery failed at the last attempt. Check permission and save again.' :
             !config.checked ? 'Waiting for the first server check. Check again in a few minutes.' :

@@ -218,3 +218,23 @@ test('calendar uses local time, rolls into next year, and excludes session URLs'
   assert.ok(readingCalendar('20:00',url,new Date(2026,11,31,19,0)).includes('DTSTART:20261231T200000'))
   assert.throws(() => readingCalendar('25:59',url))
 })
+
+test('unavailable server storage gives calendar guidance without asking to subscribe', async t => {
+  const { prepareReminders, ReminderUnavailable } = await import('../app/reminder-client.ts')
+  const browser = Object.getOwnPropertyDescriptor(globalThis,'navigator')
+  const storage = Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const original = globalThis.fetch
+  t.after(() => {
+    globalThis.fetch = original
+    if (browser) Object.defineProperty(globalThis,'navigator',browser)
+    else delete globalThis.navigator
+    if (storage) Object.defineProperty(globalThis,'localStorage',storage)
+    else delete globalThis.localStorage
+  })
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{ getItem:()=>null,setItem(){} }})
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{serviceWorker:{
+    ready: Promise.resolve({pushManager:{ getSubscription:async()=>null }}),
+  }}})
+  globalThis.fetch = async () => new Response(null,{status:503})
+  await assert.rejects(prepareReminders('reader'), error => error instanceof ReminderUnavailable && /calendar/.test(error.message))
+})
