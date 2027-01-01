@@ -1,6 +1,6 @@
 'use client'
 import { Placeholder } from './motion'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
 import { Languages, Columns2, Rows2, RotateCcw } from 'lucide-react'
 import { cached, translate, type Line, type Word, type Store } from './model'
 import { normalize } from './story'
@@ -103,6 +103,14 @@ export function Parallel({
   page: number
   hidden: boolean
 }) {
+  // Buffered pages in scroll mode must not consume translation quota off screen.
+  const region = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+    observer.observe(region.current!)
+    return () => observer.disconnect()
+  }, [])
   const rows = useMemo(() => passages(lines, text), [lines, text])
   // Continue to read pages stored by earlier versions. New results are cached by text.
   const key = 'lumi-parallel-v1:' + id + ':' + page
@@ -124,7 +132,7 @@ export function Parallel({
   const missing = english.findIndex((e, i) => !e && rows[i].ro)
   const next = rows[missing]?.ro
   useEffect(() => {
-    if (hidden || failure || !next) return
+    if (!visible || hidden || failure || !next) return
     let active = true
     translate(next)
       .then((en) => {
@@ -143,9 +151,9 @@ export function Parallel({
     return () => {
       active = false
     }
-  }, [next, missing, key, values, failure, hidden])
+  }, [next, missing, key, values, failure, hidden, visible])
   return (
-    <div className={'parallel' + (stacked ? ' stacked' : '')}>
+    <div ref={region} className={'parallel' + (stacked ? ' stacked' : '')}>
       <div className="parallelBar row spread" lang="en">
         <strong>Romanian &amp; English</strong>
         <div className="tabs">

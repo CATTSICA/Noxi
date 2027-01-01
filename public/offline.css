@@ -174,3 +174,5 @@ footer {
   border: 1px solid var(--line);
 }
 #finish[aria-pressed='false'] { background: var(--surface); }
+#flowLabel { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-block: 12px; }
+#flow { padding: 8px; background: var(--surface); color: inherit; border: 1px solid var(--line); font: inherit; min-height: 44px; border-radius: 12px; max-width: 100%; }

@@ -28,6 +28,7 @@ export type ReadingDisplay = Appearance & {
   colors: boolean
   phrases: boolean
   onlineContext: boolean
+  continuous: boolean
   inlineTranslations: boolean
 }
 export const defaultAppearance: Appearance = {
@@ -68,6 +69,7 @@ export function readDisplay(raw: string | null): ReadingDisplay {
     colors: pref.highlightVersion !== 2 || pref.colors !== false,
     phrases: pref.phrases !== false,
     onlineContext: pref.onlineContext !== false,
+    continuous: pref.continuous === true,
     inlineTranslations: pref.inlineTranslations === true,
   }
 }

@@ -73,6 +73,7 @@ function snapshot(owner: string, books: Entry[], store: Store) {
     }
   }
   const display = accountDisplay(store)
+  progress['prefs:reader:continuous'] = display.continuous
   return {
     owner, books, progress, meanings, style: readingStyle(display),
     haptics: store['prefs:haptics'] !== false,

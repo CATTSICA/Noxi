@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { explain } from './explain'
+import { parsePage } from './model'
 import { normalize } from './story'
 import { dictionary, conjugations, kinds, matches, persons, selectedTense, type Entry } from './grammar'
 
@@ -96,7 +98,104 @@ function VerbExplorer({ verbs, word, context }: { verbs: Entry[]; word: string; 
   )
 }
 
-function Grammar({ word, context, english }: { word: string; context: string; english: string }) {
+type WhyProps = { word: string; context: string; contextAt?: number; entries?: Entry[] }
+
+export function Why({ word, context, contextAt, entries }: WhyProps) {
+  const [open, toggle] = useState(false)
+  const [index, select] = useState(-1)
+  const tokens = useMemo(() => (open ? parsePage(word).words : []), [word, open])
+  const part = tokens[index]
+  const [info, setInfo] = useState<Entry[] | null>(null)
+  const lookup = part?.key || (!entries && tokens.length === 1 ? tokens[0].key : '')
+  useEffect(() => {
+    if (!lookup || !open) return
+    let current = true
+    dictionary(lookup.charCodeAt(0))
+      .then((rows) => {
+        if (current) setInfo(matches(rows, lookup, context || word))
+      })
+      .catch(() => {
+        if (current) setInfo([])
+      })
+    return () => {
+      current = false
+    }
+  }, [lookup, context, word, open])
+  const sentence = context || word
+  const at = contextAt ?? sentence.toLocaleLowerCase('ro').indexOf(word)
+  const selected = part?.key || word
+  const offset = at < 0 ? -1 : at + (part?.start || 0)
+  const points = open ? explain(selected, sentence, offset, lookup ? info || [] : entries || []) : []
+  return (
+    <details className="forms why" onToggle={(e) => toggle(e.currentTarget.open)}>
+      <summary>
+        Why is this written this way? <ChevronDown size={16} />
+      </summary>
+      {open && (
+        <div>
+          {context && (
+            <p lang="ro">
+              {offset < 0 ? (
+                context
+              ) : (
+                <>
+                  {context.slice(0, offset)}
+                  <mark>{context.slice(offset, offset + selected.length)}</mark>
+                  {context.slice(offset + selected.length)}
+                </>
+              )}
+            </p>
+          )}
+          {tokens.length > 1 && (
+            <div className="whyParts">
+              <button
+                aria-pressed={!part}
+                onClick={() => {
+                  setInfo(null)
+                  select(-1)
+                }}
+              >
+                Whole selection
+              </button>
+              {tokens.map((t, i) => (
+                <button
+                  key={i}
+                  lang="ro"
+                  aria-pressed={i === index}
+                  onClick={() => {
+                    if (index !== i) {
+                      setInfo(null)
+                      select(i)
+                    }
+                  }}
+                >
+                  {t.raw}
+                </button>
+              ))}
+            </div>
+          )}
+          {points.map((point) => (
+            <p key={point.form + point.why}>
+              <strong lang="ro">{point.form}</strong> · {point.why}
+            </p>
+          ))}
+          {!points.length && (
+            <p>
+              {lookup && !info
+                ? 'Checking this form…'
+                : 'No clear grammar match for this selection. Try another word or include the words around it.'}
+            </p>
+          )}
+          {!!points.length && (
+            <small>Based on Romanian grammar patterns. Context can change the reading.</small>
+          )}
+        </div>
+      )}
+    </details>
+  )
+}
+
+function Grammar({ word, context, contextAt, english }: WhyProps & { english: string }) {
   const [rows, setRows] = useState<Entry[]>([])
   const [failed, fail] = useState(false)
   const [attempt, retry] = useState(0)
@@ -114,10 +213,7 @@ function Grammar({ word, context, english }: { word: string; context: string; en
       current = false
     }
   }, [code, attempt])
-  const entries = useMemo(
-    () => matches(rows, word, context, english),
-    [rows, word, context, english],
-  )
+  const entries = useMemo(() => matches(rows, word, context, english), [rows, word, context, english])
   if (failed)
     return (
       <button
@@ -153,12 +249,7 @@ function Grammar({ word, context, english }: { word: string; context: string; en
             {others.map((entry, i) => {
               const labels =
                 entry.kind === 'adj' || entry.kind === 'det'
-                  ? [
-                      'Masculine singular',
-                      'Feminine singular',
-                      'Masculine plural',
-                      'Feminine plural',
-                    ]
+                  ? ['Masculine singular', 'Feminine singular', 'Masculine plural', 'Feminine plural']
                   : ['Singular', 'Plural']
               return (
                 <div key={i}>
@@ -175,6 +266,7 @@ function Grammar({ word, context, english }: { word: string; context: string; en
         </details>
       )}
       {!!verbs.length && <VerbExplorer verbs={verbs} word={word} context={context} />}
+      <Why {...{ word, context, contextAt, entries }} />
     </>
   )
 }
@@ -184,12 +276,14 @@ export function WordInfo({
   counts,
   compact = false,
   context = '',
+  contextAt,
   english = '',
 }: {
   text: string
   counts: Map<string, number>
   compact?: boolean
   context?: string
+  contextAt?: number
   english?: string
 }) {
   const word = normalize(text)
@@ -197,7 +291,7 @@ export function WordInfo({
   const lookup =
     !compact &&
     /^(?:(?:a|am|ai|ați|au|voi|vei|va|vom|veți|vor|aș|ar|să) (?:fi )?)?[a-zăâîșț]+$/.test(word)
-  if (!word || (!single && !lookup)) return null
+  if (!word || (!single && compact)) return null
   const n = counts.get(word) || 0
   return (
     <div className="wordInfo">
@@ -206,8 +300,17 @@ export function WordInfo({
           Seen {n.toLocaleString('en-GB')} {n === 1 ? 'time' : 'times'}
         </span>
       )}
+      {!compact && !lookup && /\p{L}/u.test(word) && (
+        <Why key={word + '|' + context + '|' + contextAt} {...{ word, context, contextAt }} />
+      )}
       {lookup && (
-        <Grammar key={word + '|' + context} word={word} context={context} english={english} />
+        <Grammar
+          key={word + '|' + context + '|' + contextAt}
+          word={word}
+          context={context}
+          contextAt={contextAt}
+          english={english}
+        />
       )}
     </div>
   )

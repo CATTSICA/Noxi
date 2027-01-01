@@ -7,7 +7,7 @@ import {
 } from '../app/reading-display'
 
 const defaults = {
-  ...defaultAppearance, colors: true, phrases: true, onlineContext: true, inlineTranslations: false,
+  ...defaultAppearance, colors: true, phrases: true, onlineContext: true, inlineTranslations: false, continuous: false,
 }
 
 test('a fresh reader uses DM Sans and keeps previous settings for existing readers', () => {

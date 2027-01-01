@@ -18,16 +18,20 @@ export function encounterCounts(db: Store) {
 
 export function useEncounters(
   { write, cache }: Cloud,
+  book: string,
   page: number,
   tokens: Word[],
   layout: 'reader' | 'parallel' | 'focus',
   covered: boolean,
 ) {
   const bucket = useRef('')
+  const trail = useRef('')
   const visit = useRef({ page, counted: new Set<number>() })
   const record = useCallback(
-    (batch: Map<string, number>) => {
-      for (const key of batch.keys()) if (cache.current[`ignored:${key}`]) batch.delete(key)
+    (hits: [number, string][]) => {
+      const batch = new Map<string, number>()
+      hits = hits.filter(([, key]) => !cache.current[`ignored:${key}`])
+      for (const [, key] of hits) batch.set(key, (batch.get(key) || 0) + 1)
       if (batch.size) {
         const previous = cache.current[`seen:${bucket.current}`]
         // Keep each update comfortably below the sync record size limit.
@@ -37,9 +41,15 @@ export function useEncounters(
         const counts = new Map(Object.entries(cache.current[k] || {}))
         for (const [key, count] of batch) counts.set(key, (counts.get(key) || 0) + count)
         write(k, Object.fromEntries(counts))
+        // Store book offsets only. A long novel is never duplicated into sync records.
+        const prev = cache.current[`trail:${trail.current}`]
+        if (!prev || prev.book !== book || JSON.stringify(prev).length > 36000)
+          trail.current = crypto.randomUUID()
+        const route = `trail:${trail.current}` as const
+        write(route, { book, hits: [...(cache.current[route]?.hits || []), ...hits] })
       }
     },
-    [cache, write],
+    [cache, write, book],
   )
   useEffect(() => {
     if (visit.current.page !== page) visit.current = { page, counted: new Set() }
@@ -61,7 +71,7 @@ export function useEncounters(
     function flush() {
       if (document.hidden || document.querySelector('dialog[open]')) return
       const now = performance.now()
-      const batch = new Map<string, number>()
+      const batch: [number, string][] = []
       for (const [el, due] of visible) {
         if (due > now) continue
         visible.delete(el)
@@ -70,7 +80,7 @@ export function useEncounters(
         const key = remaining.get(at)
         if (!key || counted.has(at)) continue
         counted.add(at)
-        batch.set(key, (batch.get(key) || 0) + 1)
+        batch.push([at, key])
       }
       record(batch)
       schedule()
@@ -110,11 +120,11 @@ export function useEncounters(
 
   // An immediate tap is an encounter even before the visibility delay elapses.
   return (from: number, to: number) => {
-    const batch = new Map<string, number>()
+    const batch: [number, string][] = []
     for (const { start, key } of tokens) {
       if (start < from || start >= to || visit.current.counted.has(start)) continue
       visit.current.counted.add(start)
-      batch.set(key, (batch.get(key) || 0) + 1)
+      batch.push([start, key])
     }
     record(batch)
   }

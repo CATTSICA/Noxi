@@ -1,6 +1,6 @@
 // Only static, account-neutral resources belong here. The regular site and all
 // authenticated responses stay network-only. Increment on offline UI changes.
-const version = 'noxi-shell-v5'
+const version = 'noxi-shell-v6'
 const files = new Map([
   ['/offline.html', 'text/html'],
   ['/reader-touch.js', 'javascript'],

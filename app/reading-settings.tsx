@@ -95,6 +95,18 @@ export function ReadingSettings({ display, change, close, switches }: Props) {
         </div>
       </div>
       <div className="readingControls">
+        <fieldset className="readingContrast flowChoice">
+          <legend>Reading mode</legend>
+          <div>
+            {['Pages', 'Continuous scrolling'].map((name, i) => (
+              <label key={name}>
+                <input type="radio" name="reading-flow" checked={display.continuous === !!i}
+                  onChange={() => change({ continuous: !!i })} />
+                {name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="readingChoices">
           <label>
             Font

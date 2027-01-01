@@ -36,6 +36,9 @@ export type Store = import('./usage').UsageStore & import('./account-display').D
   'prefs:haptics'?: boolean
   'prefs:parallelLayout'?: 'stacked' | 'columns'
   [x: `ignored:${string}`]: string | undefined
+  [x: `example:${string}`]: import('./lexicon').Sense | undefined
+  [x: `memo:${string}`]: string | undefined
+  [x: `trail:${string}`]: { book: string; hits: [number, string][] } | undefined
   [x: `seen:${string}`]: Record<string, number> | undefined
   [x: `folder:${string}`]: string | undefined
   [x: `shelf:${string}`]: Shelf | undefined
@@ -176,12 +179,12 @@ export function bookmarkPercent(pages: string[], pos: Position, total: number) {
   if (before >= total - 1) return '100%'
   return Math.max(0.1, Math.min(99.9, Math.round((before * 1000) / (total - 1)) / 10)) + '%'
 }
-export function parsePage(p: string) {
+export function parsePage(p: string, fromOffset = 0, toOffset = p.length) {
   const lines: Line[] = [],
     words: Word[] = [],
     spans: { start: number; end: number }[] = []
-  for (const m of p.matchAll(/[^\n]+/g)) {
-    const start = m.index!,
+  for (const m of p.slice(fromOffset, toOffset).matchAll(/[^\n]+/g)) {
+    const start = fromOffset + m.index!,
       end = start + m[0].length
     const line: Line = { start, end, words: [] }
     for (const s of m[0].matchAll(/(?:[^.!?…]|(?<=\p{N})\.(?=\p{N}))+(?:[.!?…]+[”»"’]*)?/gu)) {

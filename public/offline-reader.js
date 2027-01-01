@@ -45,11 +45,29 @@
     change('current:id', book.id)
     persist()
   }
+  const continuous = () => get('prefs:reader:continuous') === true
+  let left = 0, right = 0
   function visible() {
     const top = find('header').getBoundingClientRect().bottom + 15
     const words = prose.querySelectorAll('[data-at]')
-    const first = Array.from(words).find(node => node.getBoundingClientRect().bottom > top)
-    return Number((first || words[words.length - 1])?.dataset.at || 0)
+    let lo = 0, hi = words.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (words[mid].getBoundingClientRect().bottom > top) hi = mid
+      else lo = mid + 1
+    }
+    const node = words[lo] || words[lo - 1]
+    if (node && continuous() && page !== Number(node.dataset.page)) {
+      page = Number(node.dataset.page)
+      pageInfo()
+      if ((page <= left + 1 && left > 0) || (page >= right - 1 && right < pages.length - 1)) {
+        const y = node.getBoundingClientRect().top
+        renderText()
+        const anchor = anchorAt(Number(node.dataset.at))
+        if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - y)
+      }
+    }
+    return Number(node?.dataset.at || 0)
   }
   function stopScroll() {
     if (!scrollTimer) return
@@ -91,6 +109,12 @@
     clearSelection()
     selected = node
     node.classList.add('selected')
+    if (continuous()) {
+      clearTimeout(scrollTimer)
+      scrollTimer = null
+      page = Number(node.dataset.page)
+      pageInfo()
+    }
     remember(Number(node.dataset.at))
     const word = node.textContent
     find('#answer').textContent = word + ' · ' + (note(word) || 'Connect to look up this word.')
@@ -109,35 +133,42 @@
     persist()
     showCompletion()
   }
-  function draw(target, at = 0, direction = 0) {
-    clearTimeout(scrollTimer)
-    scrollTimer = null
-    drawing = true
-    clearSelection()
-    page = Math.max(0, Math.min(pages.length - 1, target))
-    showCompletion()
-    find('#title').textContent = book.title
+  function pageInfo() {
+    find('#flow').value = continuous() ? 'continuous' : 'pages'
+    find('#previous').hidden = find('#next').hidden = continuous()
     find('#page').textContent = 'Page ' + (page + 1) + ' of ' + pages.length
     find('#progress').max = pages.length
     find('#progress').value = page + 1
     find('#jump').hidden = find('#progress').hidden = pages.length < 2
     find('#number').max = pages.length
     find('#number').value = page + 1
-    if (pages.length > 1) prose.dataset.pageSwipe = String(page)
+    if (!continuous() && pages.length > 1) prose.dataset.pageSwipe = String(page)
     else delete prose.dataset.pageSwipe
     const chapter = book.contents?.findLast(c => c.page <= page)
     find('#chapters').value = String(chapter?.page ?? 0)
     find('#previous').disabled = page === 0
     find('#next').disabled = page === pages.length - 1
     find('#mark').textContent = get('mark:' + book.id) ? 'Move bookmark' : 'Bookmark'
+  }
+  function renderText() {
+    left = right = page
+    if (continuous()) {
+      for (let n = 0; left > 0 && n < 6500 && page - left < 24;) n += pages[--left].length
+      for (let n = 0; right + 1 < pages.length && n < 6500 && right - page < 24;) n += pages[++right].length
+    }
+    find('#finish').hidden = right < pages.length - 1 && continuous()
     prose.replaceChildren()
-    const text = pages[page]
+    for (let i = left; i <= right; i++) renderPage(i)
+  }
+  function renderPage(indexPage) {
+    const text = pages[indexPage]
     for (const line of text.matchAll(/[^\n]+/g)) {
       const p = el('p')
       let index = 0
       for (const match of line[0].matchAll(token)) {
         const word = el('span')
         word.textContent = match[0]
+        word.dataset.page = String(indexPage)
         word.dataset.at = String(line.index + match.index)
         if (note(match[0])) {
           word.className = 'meaning'
@@ -154,10 +185,25 @@
       p.append(line[0].slice(index))
       prose.append(p)
     }
+  }
+  function anchorAt(at) {
+    return Array.from(prose.querySelectorAll('[data-at]')).find(node =>
+      Number(node.dataset.page) === page && Number(node.dataset.at) >= at)
+  }
+  function draw(target, at = 0, direction = 0) {
+    clearTimeout(scrollTimer)
+    scrollTimer = null
+    drawing = true
+    clearSelection()
+    page = Math.max(0, Math.min(pages.length - 1, target))
+    showCompletion()
+    find('#title').textContent = book.title
+    pageInfo()
+    renderText()
     shelf.hidden = true
     article.hidden = tools.hidden = false
     find('#title').focus({ preventScroll: true })
-    const anchor = at && Number.isSafeInteger(at) && find('[data-at="' + at + '"]')
+    const anchor = (at || page > left) && Number.isSafeInteger(at) && anchorAt(at)
     window.scrollTo(0, anchor ? window.scrollY + anchor.getBoundingClientRect().top - find('header').offsetHeight - 20 : 0)
     if (direction && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
       prose.animate?.([{ opacity: .35, transform: 'translateX(' + direction * 16 + 'px)' },
@@ -286,7 +332,7 @@
           const out = JSON.parse(localStorage.getItem('lumi-outbox:' + owner) || '{}')
           pending = JSON.parse(localStorage.getItem(queueKey()) || '{}')
           for (const [k, item] of Object.entries(out)) {
-            if ((/^(pos|mark|finished):/.test(k) || k === 'prefs:reader:size') && item.stamp > (pending[k]?.stamp || 0)) {
+            if ((/^(pos|mark|finished):/.test(k) || k === 'prefs:reader:size' || k === 'prefs:reader:continuous') && item.stamp > (pending[k]?.stamp || 0)) {
               delete pending[k]
               profile.progress[k] = item.data
             }
@@ -338,6 +384,13 @@
     if (!book || !Number.isInteger(target) || target < 0 || target >= pages.length || target === page) return
     draw(target, 0, Math.sign(target - page))
   }
+  find('#flow').onchange = e => {
+    if (!book) return
+    const requested = e.target.value === 'continuous'
+    stopScroll()
+    change('prefs:reader:continuous', requested)
+    draw(page, lastAt)
+  }
   find('#previous').onclick = () => go(page - 1)
   find('#next').onclick = () => go(page + 1)
   find('#chapters').onchange = e => go(Number(e.target.value))
@@ -346,7 +399,7 @@
     go(Number(find('#number').value) - 1)
   }
   document.addEventListener('noxi:turn', e => {
-    if (e.target === prose) go(page + e.detail)
+    if (!continuous() && e.target === prose) go(page + e.detail)
   })
   function saveBookmark() {
     stopScroll()
@@ -370,6 +423,7 @@
   }
   window.addEventListener('scroll', () => {
     if (!book || drawing) return
+    if (continuous()) visible()
     clearTimeout(scrollTimer)
     scrollTimer = setTimeout(stopScroll, 350)
   }, { passive: true })

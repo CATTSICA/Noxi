@@ -28,9 +28,13 @@ export async function POST(req: Request) {
     rows.some(
       (r) =>
         typeof r.k !== 'string' ||
-        !/^(word|ignored|seen|xp|pos|note|mark|finished|current|activity|example|prefs|folder|shelf):/.test(
+        !/^(word|ignored|seen|xp|pos|note|mark|finished|current|activity|example|memo|trail|prefs|folder|shelf):/.test(
           r.k,
         ) ||
+        (r.k.startsWith('memo:') && r.data !== null &&
+          (typeof r.data !== 'string' || r.data.length > 8000)) ||
+        (r.k.startsWith('trail:') && r.data !== null && !validTrail(r.data)) ||
+        (r.k.startsWith('example:') && r.data !== null && !validExample(r.data)) ||
         (r.k.startsWith('finished:') &&
           (!/^finished:(?:cluj|[a-f0-9-]{36})$/.test(r.k) || (r.data !== true && r.data !== null))) ||
         (r.k.startsWith('ignored:') &&
@@ -48,4 +52,16 @@ export async function POST(req: Request) {
     return fail('Invalid update', 400)
   await env.DB!.batch(rows.map((r) => upsert(owner, r.k, r.data, r.stamp)))
   return json({ ok: true })
+}
+
+function validTrail(data: unknown) {
+  const row = data as { book?: unknown; hits?: unknown }
+  return typeof row.book === 'string' && Array.isArray(row.hits) &&
+    row.hits.every(hit => Array.isArray(hit) && hit.length === 2 &&
+      Number.isSafeInteger(hit[0]) && hit[0] >= 0 && typeof hit[1] === 'string')
+}
+function validExample(data: unknown) {
+  const row = data as Record<string, unknown>
+  return ['text','en','context','book'].every(k => typeof row[k] === 'string') &&
+    (row.contextAt === undefined || Number.isSafeInteger(row.contextAt))
 }

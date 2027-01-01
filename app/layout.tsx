@@ -14,6 +14,7 @@ import './motion.css'
 import './mobile.css'
 import './pwa.css'
 import './reminders.css'
+import './dictionary.css'
 export const viewport: Viewport = {
   width: 'device-width', initialScale: 1, viewportFit: 'cover',
   themeColor: '#7050c8',

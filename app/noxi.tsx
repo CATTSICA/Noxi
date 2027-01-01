@@ -54,6 +54,8 @@ import {
   type Position,
 } from './model'
 import Reader from './reader'
+import { PersonalDictionary } from './personal-dictionary'
+import { keepSense } from './lexicon'
 import { WordInfo } from './word-info'
 import { encounterCounts } from './encounters'
 import { ExportWords } from './vocab-export'
@@ -421,6 +423,8 @@ export default function ReaderApp({ owner }: { owner: string }) {
       cloud.cache.current[`xp:${key}`] || (previous ? legacyCredit(previous) : undefined)
     const due = review && previous && previous.due <= now ? previous.due : null
     const { ledger, earned } = award(prior, value.level, due, now)
+    if (previous && !review && (previous.en !== value.en || previous.context !== value.context || previous.book !== value.book))
+      keepSense(cloud, previous)
     write(`word:${key}`, value)
     if (earned || !cloud.cache.current[`xp:${key}`]) write(`xp:${key}`, ledger)
     if (earned) {
@@ -846,6 +850,7 @@ function IgnoredList({ ignored, setIgnored }: Shared) {
   )
 }
 function Vocabulary(p: Shared) {
+  const [dictionary, showDictionary] = useState(false)
   const [level, setLevel] = useState(0),
     [sort, order] = useState('Learning first'),
     [q, set] = useState(''),
@@ -882,13 +887,22 @@ function Vocabulary(p: Shared) {
       <div className="row spread vocabTitle">
         <Heading
           title="Vocabulary"
-          sub="Your saved words, phrases and sentences across all texts."
+          sub={dictionary ? 'Your personal Romanian dictionary, built from your reading history.' : 'Your saved words, phrases and sentences across all texts.'}
         />
         <div className="row vocabActions">
           <IgnoredList {...p} />
           <ExportWords words={words} books={p.books} />
         </div>
       </div>
+      <div className="tabs wordViews" role="group" aria-label="Word views">
+        <button aria-pressed={!dictionary} className={!dictionary ? 'active' : ''} onClick={() => showDictionary(false)}>
+          <BookMarked size={17} /> Saved words
+        </button>
+        <button aria-pressed={dictionary} className={dictionary ? 'active' : ''} onClick={() => showDictionary(true)}>
+          <BookOpen size={17} /> Dictionary
+        </button>
+      </div>
+      {dictionary ? <PersonalDictionary {...p} /> : <>
       <div className="chips">
         {[0, ...nums].map((n) => (
           <button
@@ -968,6 +982,7 @@ function Vocabulary(p: Shared) {
             : 'Select a word or phrase in the reader and give it a level from 1 to 4.'}
         </Empty>
       )}
+      </>}
       {edit && (
         <Dialog title="Edit vocabulary" close={() => select(null)}>
           <div className="voiceTitle">
@@ -978,6 +993,7 @@ function Vocabulary(p: Shared) {
             text={edit.text}
             counts={p.encounters}
             context={edit.context}
+            contextAt={edit.contextAt}
             english={edit.en}
           />
           <label className="field">

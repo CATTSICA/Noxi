@@ -23,7 +23,7 @@ function worker(badHTML = false) {
   const events = {}, cached = new Map(), removed = []
   const self = { location: { origin }, addEventListener: (key, fn) => { events[key] = fn }, clients: { claim() {} } }
   const caches = {
-    keys: async () => ['other', 'noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3', 'noxi-shell-v4', 'noxi-shell-v5'],
+    keys: async () => ['other', 'noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3', 'noxi-shell-v4', 'noxi-shell-v5', 'noxi-shell-v6'],
     delete: key => removed.push(key),
     open: async () => ({
       put: (url, res) => cached.set(url, res),
@@ -55,7 +55,7 @@ test('cache is limited to the five public resources and upgrades leave other cac
   const { run, cached, removed } = worker()
   await run('install')
   await run('activate')
-  assert.deepEqual(removed, ['noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3', 'noxi-shell-v4'])
+  assert.deepEqual(removed, ['noxi-shell-v0', 'noxi-shell-v2', 'noxi-shell-v3', 'noxi-shell-v4', 'noxi-shell-v5'])
   assert.deepEqual([...cached.keys()].map(k => new URL(k).pathname).sort(),
     ['/favicon.svg', '/offline-reader.js', '/offline.css', '/offline.html', '/reader-touch.js'])
   const html = await (await run('fetch')).text()
@@ -330,4 +330,25 @@ test('offline completion only accepts a valid book and true or null and respects
   assert.equal(waiting('reader',{},change('yes')).length,0)
   assert.equal(waiting('reader',{},change(true,'finished:other')).length,0)
   assert.equal(waiting('reader',{[k]:{k,data:null,stamp:13}},change(true)).length,0)
+})
+
+test('offline scroll mode connects pages, preserves local offsets and syncs a boolean preference', async () => {
+  const { fields, calls, local } = await launch()
+  await fields['#list'].children[0].children[1].onclick()
+  fields['#flow'].value = 'continuous'
+  fields['#flow'].onchange({target:fields['#flow']})
+  const words = fields['#prose'].querySelectorAll()
+  assert.equal(words.length,6)
+  assert.equal(fields['#next'].hidden,true)
+  assert.equal(fields['#prose'].dataset.pageSwipe,undefined)
+  words[3].onclick()
+  fields['#mark'].onclick()
+  const raw = local.get(travelKey('reader'))
+  assert.equal(JSON.parse(raw)['mark:cluj'].data.page,1)
+  assert.equal(JSON.parse(raw)['mark:cluj'].data.at,2)
+  assert.equal(waiting('reader',{},raw).find(r=>r.k==='prefs:reader:continuous').data,true)
+  fields['#flow'].value = 'pages'
+  fields['#flow'].onchange({target:fields['#flow']})
+  assert.equal(fields['#prose'].querySelectorAll().length,4)
+  assert.equal(calls.length,0)
 })
