@@ -2,7 +2,7 @@
 import { BusyMark, Count, LoadingPage, Placeholder, SuccessMark } from './motion'
 import { stopAudio } from './pronunciation'
 import { AudioPrompt } from './audio-prompt'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   BookOpen,
   House,
@@ -470,7 +470,14 @@ export default function ReaderApp({ owner }: { owner: string }) {
             <img src="/favicon.svg?noxi" alt="" width="43" height="43" />
             Noxi
           </button>
-          <nav aria-label="Main">
+          <nav
+            aria-label="Main"
+            className={phone.iphone && !app.native ? 'glassTabs' : undefined}
+            style={{
+              '--tab-count': nav.length,
+              '--active-tab': nav.findIndex(([name]) => name === activeSection),
+            } as CSSProperties}
+          >
             {nav.map(([name, Icon]) => (
               <button
                 className={activeSection === name ? 'active' : ''}
