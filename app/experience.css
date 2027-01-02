@@ -316,7 +316,6 @@ html:fullscreen {
   flex-wrap: wrap;
 }
 .sideDictionary .lexHead h3 {
-  font-family: var(--serif);
   font-size: 1.35rem;
 }
 @media (min-width: 744px) and (max-width: 860px) {

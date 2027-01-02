@@ -974,7 +974,7 @@ function Vocabulary(p: Shared) {
             <SwipeWord key={normalize(w.text)} term={w.text} edit={() => select(w)} ignore={() => p.setIgnored(w.text,true)}>
             <div className="vrow">
               <div>
-                <button className="term" onClick={() => select(w)}>
+                <button className="term" lang="ro" onClick={() => select(w)}>
                   {w.text}
                 </button>
                 <WordInfo text={w.text} counts={p.encounters} compact />

@@ -94,7 +94,7 @@
 }
 .lexRow strong,
 .lexHead h3 {
-  font: 600 1.15rem/1.5 var(--serif);
+  font: 600 1.15rem/1.5 var(--sans);
   color: var(--ink);
 }
 .lexHead h3 {

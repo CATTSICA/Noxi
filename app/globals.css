@@ -1073,7 +1073,7 @@ select {
 .term {
   text-align: left;
   justify-content: flex-start;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 1.13rem;
   line-height: 1.5;
 }
