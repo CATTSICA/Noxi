@@ -1038,7 +1038,7 @@ select {
   color: var(--purple);
 }
 .deck h2 {
-  font: 600 2rem/1.35 var(--serif);
+  font: 600 2rem/1.35 var(--sans);
   word-break: break-word;
 }
 .deck h3 {
@@ -2112,8 +2112,13 @@ textarea:focus,
 }
 .activity h2,
 .reviewHome h2 {
-  font: 650 1.54rem/1.25 var(--serif);
+  font-size: 1.54rem;
+  line-height: 1.25;
+  font-weight: 650;
   letter-spacing: -0.035em;
+}
+.activity h2 {
+  font-family: var(--serif);
 }
 .heatControls {
   gap: 14px;
@@ -2375,7 +2380,6 @@ textarea:focus,
   padding-block: 8px;
 }
 .dueList .row span {
-  font-family: var(--serif);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
